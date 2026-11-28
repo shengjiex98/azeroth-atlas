@@ -196,7 +196,7 @@ local function build(record, level)
     local journal = record.journal
     local index, info = journal.summaryIndex, record.info or {}
     local metadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
-    local version = ns.U.get(metadata, ADDON, "Version") or "1.6.0"
+    local version = ns.U.get(metadata, ADDON, "Version") or "1.7.0"
     if level then level = math.max(level, info.level or 0) end
     local start = { concat({ "H", 1, field(info.name), field(info.realm), field(info.race), field(info.class),
         field(info.faction), field(level or info.level), time(), field(version) }, "|") }

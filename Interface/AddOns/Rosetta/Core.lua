@@ -4,8 +4,13 @@ local DB_VERSION = 1
 -- Bursty events (BAG_UPDATE_DELAYED, QUEST_LOG_UPDATE in combat) collapse into one rebuild per section.
 local DEBOUNCE_SECONDS = 1.0
 
+local QuestItems, BagCheck = ns.QuestItems, ns.BagCheck
 local frame = CreateFrame("Frame")
 local eventSections = {}
+local bagEvents = {
+    PLAYER_ENTERING_WORLD = true, ZONE_CHANGED_NEW_AREA = true, BAG_UPDATE_DELAYED = true,
+    BANKFRAME_OPENED = true, BANKFRAME_CLOSED = true,
+}
 local dirty = {}
 local flushScheduled = false
 local record, announcedLevel
@@ -44,6 +49,12 @@ local function markDirty(name)
     end
 end
 
+local function questItemIndexReady()
+    markDirty("bags")
+    if ns.bankOpen then markDirty("bank") end
+    BagCheck.indexReady()
+end
+
 local function initRecord()
     RosettaDB = RosettaDB or {}
     local db = RosettaDB
@@ -64,6 +75,7 @@ end
 frame:SetScript("OnEvent", function(_, event, arg1)
     if event == "PLAYER_LOGIN" then
         initRecord()
+        QuestItems.schedule(questItemIndexReady)
         ns.initJournal()
         -- Seed the header if the session ends before the regular collectors run.
         if not record.info then runCollector("info") end
@@ -83,6 +95,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         return
     elseif event == "ADDON_LOADED" then
         if record and _G.LibQuestieDB and arg1 == (_G.LibQuestieDB.addonName or "QuestieDB") then
+            QuestItems.schedule(questItemIndexReady)
             ns.scheduleQuestBackfill(record.completedQuests)
         end
         return
@@ -90,6 +103,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         ns.bankOpen = true
     elseif event == "BANKFRAME_CLOSED" then
         ns.bankOpen = false
+        BagCheck.onEvent(event)
         return
     end
     if event:sub(1, 5) == "UNIT_" and arg1 ~= "player" then return end
@@ -104,6 +118,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         dirty.bank = nil
         runCollector("bank")
     end
+    if bagEvents[event] then BagCheck.onEvent(event) end
 end)
 
 for name, c in pairs(ns.collectors) do
@@ -118,8 +133,9 @@ end
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_LOGOUT")
 frame:RegisterEvent("ADDON_LOADED")
-pcall(frame.RegisterEvent, frame, "BANKFRAME_CLOSED")
-if not eventSections.BANKFRAME_OPENED then pcall(frame.RegisterEvent, frame, "BANKFRAME_OPENED") end
+for event in pairs(bagEvents) do
+    if not eventSections[event] then pcall(frame.RegisterEvent, frame, event) end
+end
 
 local function snapshot()
     if not record then return end
@@ -158,6 +174,7 @@ SlashCmdList.ROSETTA = function(msg)
     if issecretvalue and issecretvalue(msg) then return end
     local command, args = (msg or ""):match("^%s*(%S+)%s?(.*)$")
     if command and command:lower() == "note" and ns.noteCommand then return ns.noteCommand(args) end
+    if command and command:lower() == "bag" then return BagCheck.command(args) end
     msg = strtrim(msg or ""):lower()
     if msg == "snap" then return snapshot() end
     if msg == "export" then return export() end

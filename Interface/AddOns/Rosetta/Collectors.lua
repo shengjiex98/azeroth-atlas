@@ -1,5 +1,6 @@
 local _, ns = ...
 local U = ns.U
+local QuestItems = ns.QuestItems
 local get, pack, copy = U.get, U.pack, U.copy
 
 -- Each collector rebuilds one section of the character record.
@@ -17,57 +18,7 @@ local CI = C_Container or {}
 
 -- Containers ------------------------------------------------------------------
 
-local function containerIDs(first, last, extra)
-    local ids, seen = {}, {}
-    local function add(id)
-        if id and not seen[id] then
-            seen[id] = true
-            ids[#ids + 1] = id
-        end
-    end
-    for id = first, last do add(id) end
-    -- `extra` can hold nil entries (constants missing on this client), so ipairs would stop early.
-    for i = 1, table.maxn(extra or {}) do add(extra[i]) end
-    return ids
-end
-
-local QUEST_ITEM_CLASS = Enum and Enum.ItemClass and Enum.ItemClass.Questitem or 12
-
-local function questState(questID)
-    local QL = C_QuestLog or {}
-    local q = { id = questID }
-    local L = _G.LibQuestieDB
-    if L and L.Quest then
-        q.name = get(L.Quest.name, questID)
-        q.level = get(L.Quest.questLevel, questID)
-    end
-    q.name = q.name or get(QL.GetTitleForQuestID, questID)
-    q.completed = get(QL.IsQuestFlaggedCompleted, questID)
-    q.inLog = get(QL.GetLogIndexForQuestID, questID) ~= nil
-    return q
-end
-
----Links a quest item to the quests that start from it or use it, via Questie's database when it is loaded.
-local function questLinks(itemID, startsQuestID)
-    local L = _G.LibQuestieDB
-    local starts = startsQuestID
-    local related = {}
-    if L and L.Item then
-        starts = starts or get(L.Item.startQuest, itemID)
-        -- QuestieDB uses 0 for "starts no quest".
-        if starts == 0 then starts = nil end
-        local ok, ids = pcall(L.Item.relatedQuests, itemID)
-        if ok and type(ids) == "table" then
-            for _, id in ipairs(ids) do related[#related + 1] = questState(id) end
-        end
-    end
-    return {
-        starts = starts and questState(starts) or nil,
-        related = #related > 0 and related or nil,
-    }
-end
-
-local function readContainer(bag)
+local function readContainer(bag, log)
     local numSlots = get(CI.GetContainerNumSlots or GetContainerNumSlots, bag) or 0
     if numSlots == 0 then return nil end
     local container = { id = bag, slots = numSlots, free = 0, items = {} }
@@ -76,20 +27,11 @@ local function readContainer(bag)
         container.link = invID and get(GetInventoryItemLink, "player", invID)
     end
     for slot = 1, numSlots do
-        local ok, info = pcall(CI.GetContainerItemInfo, bag, slot)
-        if ok and info and info.itemID then
-            local item = U.itemRecord(info.hyperlink, info.itemID, info.stackCount)
-            item.slot = slot
-            item.bound = info.isBound
-            item.noValue = info.hasNoValue
-            local qok, q = pcall(CI.GetContainerItemQuestInfo, bag, slot)
-            if qok and q and (q.isQuestItem or q.questID) then
-                item.isQuestItem = q.isQuestItem
-                item.startsQuestID = q.questID
-                item.startsQuestActive = q.isActive
-            end
-            if item.classID == QUEST_ITEM_CLASS or item.isQuestItem or item.startsQuestID then
-                item.quests = questLinks(info.itemID, item.startsQuestID)
+        local item = U.containerItem(bag, slot)
+        if item then
+            local links = QuestItems.resolve(item, log)
+            if QuestItems.isCandidate(item, links) or links.inObjectives then
+                item.quests = QuestItems.exportLinks(links, log)
             end
             container.items[#container.items + 1] = item
         else
@@ -101,31 +43,21 @@ end
 
 local function readContainers(ids)
     local out = {}
+    local log = QuestItems.readLog()
     for _, bag in ipairs(ids) do
-        local c = readContainer(bag)
+        local c = readContainer(bag, log)
         if c then out[#out + 1] = c end
     end
     return out
 end
 
-local NUM_BAGS = NUM_BAG_SLOTS or 4
--- Forever has the Retail reagent bag (container 5); Era has none, so this is nil there.
-local REAGENT_BAG = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
-
-collector("bags", { "BAG_UPDATE_DELAYED" }, function()
-    return readContainers(containerIDs(0, NUM_BAGS, { REAGENT_BAG, KEYRING_CONTAINER }))
+collector("bags", { "BAG_UPDATE_DELAYED", "QUEST_LOG_UPDATE" }, function()
+    return readContainers(U.playerBagIDs(true))
 end)
 
 collector("bank", { "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED", "BAG_UPDATE_DELAYED" }, function()
     if not ns.bankOpen then return nil end
-    local tabs = {}
-    if Enum and Enum.BagIndex then
-        for i = 1, 9 do tabs[#tabs + 1] = Enum.BagIndex["CharacterBankTab_" .. i] end
-    end
-    local first = (REAGENT_BAG or NUM_BAGS) + 1
-    local ids = containerIDs(first, first + (NUM_BANKBAGSLOTS or 0) - 1, tabs)
-    table.insert(ids, 1, BANK_CONTAINER or -1)
-    return readContainers(ids)
+    return readContainers(U.bankBagIDs())
 end)
 
 -- Character -------------------------------------------------------------------
@@ -556,9 +488,7 @@ local ELEMENT_FIELDS = {
 }
 
 collector("guide", {}, function()
-    local AceAddon = LibStub and LibStub("AceAddon-3.0", true)
-    local rxp = AceAddon and AceAddon:GetAddon("RXPGuides", true)
-    local guide = rxp and rxp.currentGuide
+    local guide, currentStep = U.currentGuide()
     if not (guide and guide.steps) then return nil end
     local steps = {}
     for i, step in ipairs(guide.steps) do
@@ -580,7 +510,7 @@ collector("guide", {}, function()
         name = guide.name,
         group = guide.group,
         next = guide.next,
-        currentStep = RXPCData and RXPCData.currentStep,
+        currentStep = currentStep,
         steps = steps,
     }
 end, true)

@@ -23,7 +23,7 @@ C_Map = {
 }
 
 local ns = {}
-for _, file in ipairs({ "Util.lua", "Collectors.lua" }) do
+for _, file in ipairs({ "Util.lua", "QuestItems.lua", "Collectors.lua" }) do
     assert(loadfile("Interface/AddOns/Rosetta/" .. file))("Rosetta", ns)
 end
 local maps = ns.collectors.maps.collect()
