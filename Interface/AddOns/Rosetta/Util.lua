@@ -110,6 +110,65 @@ function U.itemRecord(link, itemID, count)
     }
 end
 
+function U.containerItem(bag, slot)
+    local CI = C_Container or {}
+    local ok, info = pcall(CI.GetContainerItemInfo, bag, slot)
+    if not ok or not info then return nil, nil, ok end
+    if type(info.itemID) ~= "number" or isSecret(info.itemID) then return nil, nil, false end
+    local link = usable(info.hyperlink) and info.hyperlink or nil
+    local count = type(info.stackCount) == "number" and not isSecret(info.stackCount) and info.stackCount or nil
+    local item = U.itemRecord(link, info.itemID, count)
+    item.slot = slot
+    if usable(info.isBound) then item.bound = info.isBound end
+    if usable(info.hasNoValue) then item.noValue = info.hasNoValue end
+    local qok, q = pcall(CI.GetContainerItemQuestInfo, bag, slot)
+    if qok and q then
+        if type(q.questID) == "number" and not isSecret(q.questID) and q.questID > 0 then item.startsQuestID = q.questID end
+        if usable(q.isQuestItem) and (q.isQuestItem or item.startsQuestID) then item.isQuestItem = q.isQuestItem end
+        if (item.isQuestItem or item.startsQuestID) and usable(q.isActive) then item.startsQuestActive = q.isActive end
+    end
+    return item, usable(info.isLocked) and info.isLocked, true
+end
+
+local function containerIDs(main, first, last, ...)
+    local ids, seen = {}, {}
+    local function add(id)
+        if id and not seen[id] then
+            seen[id] = true
+            ids[#ids + 1] = id
+        end
+    end
+    add(main)
+    for id = first, last do add(id) end
+    for i = 1, select("#", ...) do add((select(i, ...))) end
+    return ids
+end
+
+local NUM_BAGS = NUM_BAG_SLOTS or 4
+local bagIndex = Enum and Enum.BagIndex or {}
+-- Forever has the Retail reagent bag; Era has none.
+U.reagentBag = bagIndex.ReagentBag
+
+function U.playerBagIDs(includeKeyring)
+    return containerIDs(0, 1, NUM_BAGS, U.reagentBag, includeKeyring and KEYRING_CONTAINER)
+end
+
+function U.bankBagIDs()
+    local tabs = {}
+    for i = 1, 9 do tabs[#tabs + 1] = bagIndex["CharacterBankTab_" .. i] end
+    -- Forever exposes bank tabs directly and uses the old -1 bank index for the keyring.
+    if #tabs > 0 then return tabs end
+    local first = (U.reagentBag or NUM_BAGS) + 1
+    return containerIDs(BANK_CONTAINER or bagIndex.Bank or -1, first, first + (NUM_BANKBAGSLOTS or 0) - 1)
+end
+
+function U.currentGuide()
+    local ok, lib = pcall(LibStub, "AceAddon-3.0", true)
+    if not (ok and lib) then return end
+    local found, rxp = pcall(lib.GetAddon, lib, "RXPGuides", true)
+    if found and rxp then return rxp.currentGuide, RXPCData and RXPCData.currentStep end
+end
+
 local function nonEmpty(v)
     return type(v) == "string" and v ~= "" and v or nil
 end

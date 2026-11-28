@@ -1,6 +1,6 @@
 # Rosetta
 
-Version 1.6.0
+Version 1.7.0
 
 Exports the logged-in character's data to the account SavedVariables file
 `WTF/Account/<account>/SavedVariables/Rosetta.lua`, under `RosettaDB.characters["<Name>-<Realm>"]`.
@@ -12,7 +12,7 @@ Exports the logged-in character's data to the account SavedVariables file
 | `info` | level, XP, rested XP, money, zone, hearth, guild | XP, money, zone, rest events |
 | `stats` | primary stats, armor, AP, crit, hit, spell power, resistances | stat and equipment events |
 | `equipment` | equipped items with item stats and durability | equipment changes |
-| `bags` | every bag slot; quest items list the quests they start or serve (via QuestieDB) | `BAG_UPDATE_DELAYED` |
+| `bags` | every bag slot, with quest links from the shared QuestieDB and live quest log resolver | bag and quest log updates |
 | `bank` | bank slots | only while the bank is open |
 | `talents` | talent tabs, ranks, unspent points | talent point changes |
 | `spells` | spellbook | `SPELLS_CHANGED` |
@@ -60,6 +60,24 @@ located.
 
 To add a section, call `collector(name, events, collect, onLogout)` in `Collectors.lua`.
 Set `onLogout` only for a section with no refresh event: on a real logout most game APIs already return empty values.
+
+## Bag check
+
+- `/rosetta bag` lists obsolete quest items first and bankable items second. For
+  a quest still in the log, the report names the quest to abandon before deleting
+  its items. Deletion advice requires a finished QuestieDB index and checks quest
+  completion, grey quests and their follow-ups, and explicit RestedXP abandon
+  steps. Live quest log matches can protect items while the index builds.
+- `/rosetta bag keep <item link>` toggles an item on the account-wide keep list.
+  `/rosetta bag keep` lists the items you have marked to keep.
+- `/rosetta bag deposit` moves bankable items from normal bags into the open bank
+  while out of combat. Quest items, quest starters, consumables, reagents, keys,
+  projectiles, and the hearthstone stay in your bags.
+
+Rosetta reminds you once per capital visit when there are at least three items
+to bank or any obsolete quest items. It lists bankable items when the bank opens
+and can repeat the quest advice at most every ten minutes when four or fewer
+normal bag slots are free.
 
 ## Notes
 

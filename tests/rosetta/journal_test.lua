@@ -473,7 +473,7 @@ ns.record.quests = { { questID = 44 }, { questID = 43 }, { questID = 44 } }
 fire("PLAYER_LOGOUT")
 local transport = ns.record.summary
 local decoded = table.concat({
-    "H|1|Tester|Realm|Dwarf|Hunter|Alliance|7|1700000040|1.6.0",
+    "H|1|Tester|Realm|Dwarf|Hunter|Alliance|7|1700000040|1.7.0",
     "Z|1426|1700000000|33|1|3|1|6|7",
     "R|1426:1700000000",
     "O|43,44",
