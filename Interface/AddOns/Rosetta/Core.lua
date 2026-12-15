@@ -77,6 +77,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         initRecord()
         QuestItems.schedule(questItemIndexReady)
         ns.initJournal()
+        if ns.initRoute then ns.initRoute() end
         -- Seed the header if the session ends before the regular collectors run.
         if not record.info then runCollector("info") end
         for name in pairs(ns.collectors) do markDirty(name) end
@@ -174,6 +175,7 @@ SlashCmdList.ROSETTA = function(msg)
     if issecretvalue and issecretvalue(msg) then return end
     local command, args = (msg or ""):match("^%s*(%S+)%s?(.*)$")
     if command and command:lower() == "note" and ns.noteCommand then return ns.noteCommand(args) end
+    if command and command:lower() == "route" then return ns.routeCommand(args) end
     if command and command:lower() == "bag" then return BagCheck.command(args) end
     msg = strtrim(msg or ""):lower()
     if msg == "snap" then return snapshot() end
