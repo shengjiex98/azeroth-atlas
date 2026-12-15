@@ -407,10 +407,21 @@ local function clickLink(_, link, text, button)
     if isText(link) and not isChipLink(link) then pcall(SetItemRef, link, text, button) end
 end
 
-local function createWindow()
-    frame = CreateFrame("Frame", "RosettaNotesFrame", UIParent, "BackdropTemplate")
+function ns.scrollEditCursor(edit, _, y, _, height)
+    local editorScroll = edit:GetParent()
+    if not isFinite(y) or not isFinite(height) then return end
+    local top = -y
+    local offset, viewport = editorScroll:GetVerticalScroll(), editorScroll:GetHeight()
+    local target = math.max(top + height - viewport, math.min(offset, top))
+    if target ~= offset then
+        editorScroll:SetVerticalScroll(math.max(0, math.min(target, editorScroll:GetVerticalScrollRange())))
+    end
+end
+
+function ns.createTextWindow(name, positionKey, heading)
+    local frame = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
     frame:SetSize(560, 380)
-    local position = RosettaDB.notesPosition
+    local position = RosettaDB[positionKey]
     if type(position) == "table" and isFinite(position.x) and isFinite(position.y) then
         frame:SetPoint("CENTER", UIParent, "CENTER", position.x, position.y)
     else
@@ -436,7 +447,7 @@ local function createWindow()
         local origin = ns.U.pack(UIParent.GetCenter, UIParent)
         if center and isFinite(center[1]) and isFinite(center[2])
             and origin and isFinite(origin[1]) and isFinite(origin[2]) then
-            RosettaDB.notesPosition = { x = center[1] - origin[1], y = center[2] - origin[2] }
+            RosettaDB[positionKey] = { x = center[1] - origin[1], y = center[2] - origin[2] }
         end
     end
     frame:SetScript("OnDragStart", function(self)
@@ -447,12 +458,18 @@ local function createWindow()
 
     local title = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
     title:SetPoint("TOP", 0, -12)
-    title:SetText("Rosetta Notes")
+    title:SetText(heading)
 
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -3, -3)
     close:SetScript("OnClick", function() frame:Hide() end)
 
+    return frame, finishDrag, title
+end
+
+local function createWindow()
+    local finishDrag
+    frame, finishDrag = ns.createTextWindow("RosettaNotesFrame", "notesPosition", "Rosetta Notes")
     listScroll = CreateFrame("ScrollFrame", "RosettaNotesListScrollFrame", frame, "UIPanelScrollFrameTemplate")
     listScroll:SetPoint("TOPLEFT", 12, -36)
     listScroll:SetSize(130, 300)
@@ -478,15 +495,7 @@ local function createWindow()
     edit:SetScript("OnTextChanged", function(_, userInput)
         if userInput then saveEdit(true) end
     end)
-    edit:SetScript("OnCursorChanged", function(_, _, y, _, height)
-        if not isFinite(y) or not isFinite(height) then return end
-        local top = -y
-        local offset, viewport = editorScroll:GetVerticalScroll(), editorScroll:GetHeight()
-        local target = math.max(top + height - viewport, math.min(offset, top))
-        if target ~= offset then
-            editorScroll:SetVerticalScroll(math.max(0, math.min(target, editorScroll:GetVerticalScrollRange())))
-        end
-    end)
+    edit:SetScript("OnCursorChanged", ns.scrollEditCursor)
     editorScroll:SetScrollChild(edit)
     if pcall(edit.SetHyperlinksEnabled, edit, true) then
         pcall(edit.SetScript, edit, "OnHyperlinkEnter", showLinkTooltip)
