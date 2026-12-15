@@ -464,7 +464,12 @@ function ns.createTextWindow(name, positionKey, heading)
     close:SetPoint("TOPRIGHT", -3, -3)
     close:SetScript("OnClick", function() frame:Hide() end)
 
-    return frame, finishDrag, title
+    -- Resizing from a corner also changes the center saved by finishDrag.
+    local function startSizing()
+        frame:StartSizing("BOTTOMRIGHT")
+        moving = true
+    end
+    return frame, finishDrag, title, startSizing
 end
 
 local function createWindow()

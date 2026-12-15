@@ -23,6 +23,7 @@ local raw = [[
 local parsed = assert(route.parse(raw))
 local steps = parsed.steps
 assert(parsed.title == "Test route" and #steps == 4)
+for _, step in ipairs(steps) do assert(step.description == nil) end
 assert(steps[1].map == 2548 and steps[1].x == 60.7 and steps[1].y == 81.5)
 assert(steps[1].travel and steps[1].text == "Fly")
 assert(not steps[2].map and #steps[2].conditions == 3)
@@ -43,6 +44,27 @@ end
 local full = "RSR1" .. ("\n- | Test"):rep(300)
 assert(#route.parse(full).steps == 300)
 invalid(full .. "\n- | Too many", 302)
+local described = assert(route.parse([[RSR1
+- | First | accept 1
+>   Look here
+# comment
+
+>and there
+>
+> Next paragraph.
+- | Second
+> Separate description
+]]))
+assert(#described.steps == 2 and described.steps[1].text == "First")
+assert(described.steps[1].description == "Look here and there\nNext paragraph.")
+assert(described.steps[2].description == "Separate description")
+invalid("> Orphan\nRSR1\n- | First", 1, "Description")
+invalid("RSR1\n# comment\n\n>", 4, "Description")
+local limit = "RSR1\n- | First\n> " .. ("é"):rep(2000)
+assert(route.parse(limit .. "\n- | Second\n> More"))
+invalid(limit .. "x", 3, "2000")
+invalid(limit .. "\n> More", 4, "2000")
+assert(#route.parse(full .. "\n> Details").steps == 300)
 
 local log, complete, turned, items = {}, {}, {}, {}
 local yards
@@ -221,7 +243,41 @@ ns.routeCommand("next")
 assert(record.route.current == 3)
 -- Exercise the actual paste, row click and button callbacks with lightweight widgets.
 local buttons, rows, editor, window = {}, {}
+local grip, title, list, box, ctrl, legacy
+local wheelCount, layouts = 0, 0
+function IsControlKeyDown() return ctrl end
 local widget = {}
+function widget:GetScript(name) return self.scripts[name] end
+function widget:HookScript(name, fn)
+    local original = self:GetScript(name)
+    self:SetScript(name, function(...)
+        if original then original(...) end
+        fn(...)
+    end)
+end
+function widget:SetSize(w, h)
+    self.width, self.height = w, h
+    if self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, w, h) end
+end
+function widget:SetWidth(w)
+    self.width = w
+    if self == editor then layouts = layouts + 1 end
+end
+function widget:GetWidth() return self.width end
+function widget:SetResizeBounds(a, b, c, d)
+    if legacy then error("unsupported") end
+    self.bounds = { a, b, c, d }
+end
+function widget:SetMinResize(w, h) self.bounds = { w, h } end
+function widget:SetMaxResize(w, h) self.bounds[3], self.bounds[4] = w, h end
+function widget:SetMovable(value) self.movable = value end
+function widget:SetResizable(value) self.resizable = value end
+function widget:RegisterForDrag(mouse) self.drag = mouse or false end
+function widget:StartSizing(edge) self.sizing = edge end
+function widget:StopMovingOrSizing() self.sizing = false end
+function widget:GetCenter() return 100, 100 end
+function widget:SetBackdropColor(_, _, _, alpha) self.background = alpha end
+function widget:SetAlpha(alpha) self.alpha = alpha end
 function widget:SetScript(name, fn) self.scripts[name] = fn end
 function widget:SetText(value)
     self.text = value
@@ -232,31 +288,113 @@ function widget:GetName() return self.name end
 function widget:Show() self.visible = true end
 function widget:Hide() self.visible = false end
 function widget:IsShown() return self.visible end
-function widget:GetHeight() return 24 end
+function widget:SetHeight(value) self.height = value end
+function widget:GetHeight() return self.height end
 function widget:GetStringHeight() return 14 end
-function widget:GetVerticalScrollRange() return 0 end
-function widget:CreateFontString() return CreateFrame("FontString") end
+function widget:GetVerticalScrollRange() return 100 end
+function widget:SetVerticalScroll(value) self.scroll = value end
+function widget:CreateFontString()
+    local font = CreateFrame("FontString")
+    if self == window then title = font end
+    return font
+end
 local function noop() end
 local methods = { __index = function(_, key) return widget[key] or noop end }
 function CreateFrame(kind, name, parent, template)
-    local w = setmetatable({ name = name, kind = kind, scripts = {} }, methods)
+    local w = setmetatable({ name = name, kind = kind, scripts = {}, alpha = 1 }, methods)
+    if kind == "ScrollFrame" then
+        if name == "RosettaRouteListScrollFrame" then list = w else box = w end
+        w:SetScript("OnMouseWheel", function(self, delta)
+            assert(self == w)
+            wheelCount = wheelCount + delta
+        end)
+    end
+    if kind == "Button" and parent == window and not template then grip = w return w end
     if kind == "Button" and not template then rows[#rows + 1] = w end
     if kind == "EditBox" then editor = w end
     if name == "RosettaRouteFrame" then window = w end
     return w
 end
 RosettaDB, UISpecialFrames, SlashCmdList = {}, {}, {}
-assert(loadfile("Interface/AddOns/Rosetta/Notes.lua"))("Rosetta", ns)
-ns.routeCommand("clear")
-ns.routeCommand("")
+UIParent = CreateFrame("Frame")
+local function loadWindow(namespace)
+    namespace.collectors = {}
+    for _, file in ipairs({ "Core", "Notes" }) do
+        assert(loadfile("Interface/AddOns/Rosetta/" .. file .. ".lua"))("Rosetta", namespace)
+    end
+    assert(SLASH_ROSETTAROUTE1 == "/rr")
+    return SlashCmdList.ROSETTAROUTE
+end
+local rr = loadWindow(ns)
+rr("clear")
+rr("")
+assert(window.background == 0.95 and window.alpha == 1)
+assert(table.concat(window.bounds, ",") == "260,160,1000,900")
+assert(window.movable and window.resizable and grip.visible)
 assert(window:IsShown())
-editor:SetText("RSR1 Test\n- | First\n- | Second")
+local guide = "RSR1 Test\n- | First\n> First hint\n- | Second\n> Second hint"
+editor:SetText(guide)
 buttons.Load.OnClick()
+assert(buttons["Details: current"] and rows[1].description.visible and not rows[2].description.visible)
+assert(rows[1].description.text == "First hint" and rows[1].label.text == "1. First")
+assert(rows[1].height > rows[2].height and chat[#chat] == "Rosetta route 1/2: First")
+grip.scripts.OnMouseDown(grip, "LeftButton")
+assert(window.sizing == "BOTTOMRIGHT")
+local before = layouts
+window:SetSize(1000, 900)
+window:SetSize(260, 160)
+assert(before == layouts)
+window.scripts.OnUpdate(window)
+assert(not window.scripts.OnUpdate and layouts == before + 1)
+assert(editor.width == 216 and title.width == 60 and rows[1].description.width == 206)
+assert(rows[1].width == 216 and rows[1].label.width == 206)
+assert(RosettaDB.routeSize.w == 260 and RosettaDB.routeSize.h == 160)
+grip.scripts.OnMouseUp(grip)
+assert(not window.sizing and RosettaDB.routePosition.x == 0)
+rr("lock")
+assert(RosettaDB.routeLocked and not window.movable and not window.resizable)
+assert(not window.drag and not grip.visible)
+grip.scripts.OnMouseDown(grip, "LeftButton")
+assert(not window.sizing)
+list.scripts.OnMouseWheel(list, 1)
+assert(wheelCount == 1 and window.background == 0.95)
+ctrl = true
+list.scripts.OnMouseWheel(list, 1)
+assert(wheelCount == 1 and window.background == 1)
+window.scripts.OnMouseWheel(window, -1)
+assert(RosettaDB.routeOpacity == 90 and window.background == 0.9)
+rr("opacity -5")
+assert(window.background == 0 and window.alpha == 1 and rows[1].alpha == 1)
+SlashCmdList.ROSETTA("route opacity 110")
+assert(window.background == 1)
+rr("next")
+assert(record.route.current == 2)
+assert(not rows[1].description.visible and rows[2].description.visible)
+assert(rows[2].description.text == "Second hint" and list.scroll == 24)
+rr("details")
+assert(RosettaDB.routeDetails == "all" and rows[1].description.visible and rows[2].description.visible)
+assert(list.scroll == rows[1].height and list.scroll > 24)
+buttons["Details: all"].OnClick()
+assert(RosettaDB.routeDetails == "current" and not rows[1].description.visible and list.scroll == 24)
+buttons["Details: 1"].OnClick()
+assert(RosettaDB.routeDetails == "all")
+rr("prev")
+assert(record.route.current == 1)
 buttons.Next.OnClick()
 assert(record.route.current == 2 and record.route.skipped[1])
 rows[1].scripts.OnClick()
 assert(record.route.current == 1 and not record.route.skipped[1])
+buttons.Unlock.OnClick()
+assert(not RosettaDB.routeLocked and grip.visible and window.drag == "LeftButton")
+buttons.Lock.OnClick()
 buttons.New.OnClick()
+box.scripts.OnMouseWheel(box, -1)
+assert(wheelCount == 1 and window.background == 0.9)
+editor.scripts.OnMouseWheel(editor, -1)
+assert(wheelCount == 1 and window.background == 0.8)
+ctrl = false
+editor.scripts.OnMouseWheel(editor, -1)
+assert(wheelCount == 0 and window.background == 0.8)
 assert(editor:GetText() == "")
 editor:SetText("oops")
 buttons.Load.OnClick()
@@ -264,9 +402,31 @@ assert(record.route.title == "Test")
 editor:SetText("RSR1 Replacement\n- || Third")
 buttons.Load.OnClick()
 assert(record.route.title == "Replacement")
+assert(not rows[1].description.visible)
 buttons.Clear.OnClick()
 assert(not record.route)
 ns.routeCommand("")
 assert(not window:IsShown())
+-- Simulate a fresh session with the same account settings.
+legacy = true
+local restored = addon({})
+rr = loadWindow(restored)
+rows = {}
+assert(restored.route.load(guide))
+rr("")
+assert(rows[1].description.visible and rows[2].description.visible)
+RosettaDB.routeDetails = "invalid"
+rr("next")
+assert(not rows[1].description.visible and rows[2].description.visible)
+assert(window.width == 260 and window.height == 160 and editor.width == 216)
+assert(table.concat(window.bounds, ",") == "260,160,1000,900")
+assert(not window.movable and not grip.visible and window.background == 0.8)
+for _, size in ipairs({ {259, 160}, {260, 159}, {1001, 900}, {1000, 901},
+    {0/0, 200}, {300, math.huge}, {"300", 200} }) do
+    RosettaDB.routeSize = { w = size[1], h = size[2] }
+    rr = loadWindow(addon({}))
+    rr("")
+    assert(window.width == 560 and window.height == 380)
+end
 print = output
 print("route tests passed")

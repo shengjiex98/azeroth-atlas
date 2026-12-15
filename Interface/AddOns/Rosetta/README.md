@@ -1,6 +1,6 @@
 # Rosetta
 
-Version 1.8.0
+Version 1.8.1
 
 Exports the logged-in character's data to the account SavedVariables file
 `WTF/Account/<account>/SavedVariables/Rosetta.lua`, under `RosettaDB.characters["<Name>-<Realm>"]`.
@@ -70,20 +70,30 @@ starting with `#` are ignored.
 ```
 RSR1 Farholde
 2548 60.7 81.5 | Fly to Farholde
+> Land beside the flight master and follow the path north.
 2548 66.7 81.0 | Talk to Demar Brant | accept 94982
 - | Collect the supplies | item 123 2
 ```
 
-Each line is `mapID x% y% | text` (omit the percent signs) or `- | text` without
+Each step is `mapID x% y% | text` (omit the percent signs) or `- | text` without
 a waypoint. Append conditions with `|`. All must hold. Use `accept ID` for a quest
 in the log, `done ID` for ready to turn in, `turnin ID` for turned in, or
 `item ID [count]` for items in bags (default 1). Turned-in quests satisfy all
 three quest checks. Add `| optional` to pass a step once a later step is done.
 
+Add `>` lines below a step for a description of up to 2,000 characters
+(`>` alone starts a paragraph), and use `/rr details` to switch between
+showing descriptions for the current step (default) and all steps.
+
 A step with a location and no conditions is done within 25 yards, or once a
 later step is done. Use Next for instructions without a location. Click a step
 to revisit it. `/rosetta route next` skips the current step, `/rosetta route prev`
 goes back, and `/rosetta route clear` removes the route.
+
+Use `/rr` as shorthand for `/rosetta route` with any of the same commands.
+Drag the bottom-right grip to resize, toggle Lock in the title bar or use
+`/rr lock` to keep the window in place, and adjust background opacity with
+Ctrl + mouse wheel or `/rr opacity N` (0–100), even while locked.
 
 ## Bag check
 
