@@ -4,6 +4,7 @@
   const W = WORLD;
   const G = GEO;
   const C = CHAINS;
+  const guide = ALLIANCE_DUNGEON_GUIDE;
   const { decodeSummary, buildJourney, chainProgress, journeySessions, sessionStories,
     chapterProgress, chapterInterludes } = ROSETTA_JOURNEY;
   const language = LORE_LANGUAGE;
@@ -72,7 +73,7 @@
     fullSequence: false, paths: new Set(), snap: 'peek', place: null, card: null,
     chainSteps: [], chapterFocus: null, readAhead: new Set()
   };
-  const panels = { sagas: 'sagas', glossary: 'glossary', sources: 'sources' };
+  const panels = { guide: 'guideStories', sagas: 'sagas', glossary: 'glossary', sources: 'sources' };
 
   const characterKey = ([{ name, realm }]) => (name ?? '') + '-' + (realm ?? '');
 
@@ -460,7 +461,10 @@
     return `<section class="journey-card" aria-labelledby="journey-title">
       <div class="journey-heading"><h2 id="journey-title" tabindex="-1">${ui(J ? 'journey' : 'loadJourney')}</h2>${badge}</div>
       ${J ? `<div class="journey-characters">${character}<button id="journey-remove" type="button">${ui('journeyRemove')}</button></div>
-        ${route.chain ? '' : sessionRecap()}${content}${route.chain ? '' : journeyChains()}<details id="journey-import">
+        ${route.chain || route.panel === 'guide' ? '' : sessionRecap()}${content}
+        ${!route.chain && !route.panel && J.character.faction === 'Alliance'
+          ? `<p>${anchor(panelHref('guide'), ui('guideStories'))}</p>` : ''}
+        ${route.chain || route.panel === 'guide' ? '' : journeyChains()}<details id="journey-import">
           <summary>${ui('loadAnotherJourney')}</summary>${form}
         </details>` : form}
       ${storageError ? `<p class="journey-feedback" role="status">${ui('journeyStorageError')}</p>` : ''}
@@ -807,6 +811,22 @@
       <section><h2>${ui('chainSteps')}</h2><div class="chain-steps">${groups}</div></section>`;
   }
 
+  function guidePage() {
+    if (J?.character.faction === 'Horde') {
+      return entryHeading(ui('allianceDungeonGuide'), '', ui('guideAllianceOnly'));
+    }
+    return `${entryHeading(ui('allianceDungeonGuide'), '', ui('guideStoriesIntro'))}
+      <ul class="guide-sections">${guide.sections.map(({ title, storyIds }, index) =>
+        `<li><details ${index === 0 ? 'open' : ''}><summary>${esc(title)}</summary>
+          <ul class="story-connections">${storyIds.map(id => {
+            const chain = C[id];
+            const { status, done } = chainProgress(chain, J);
+            const progress = status === 'completed' ? u('storyFinished') : status === 'inProgress'
+              ? u('chainCount', { done, total: chain.steps.length }) : '';
+            return `<li>${chainLink(chain)}${progress ? `<span>${esc(progress)}</span>` : ''}</li>`;
+          }).join('')}</ul></details></li>`).join('')}</ul>`;
+  }
+
   function sagaPage(id) {
     const saga = W.sagas[id];
     return `${entryHeading(E(saga.name), '', E(saga.summary))}
@@ -876,15 +896,15 @@
       const draft = $('journey-summary')?.value || '';
       const importOpen = $('journey-import')?.open;
       const openChapters = keepScroll ? [...scroller.querySelectorAll('.chapter-quests[open]')].map(details => details.id) : [];
-      const pages = { sagas: sagasPage, glossary: glossaryPage, sources: sourcesPage };
+      const pages = { guide: guidePage, sagas: sagasPage, glossary: glossaryPage, sources: sourcesPage };
       const panelBar = saga || panel ? `<div class="panel-bar">
         ${saga ? anchor(panelHref('sagas'), ui('sagas')) : ''}
         <a class="icon-button panel-close" href="${panelHref(null)}" aria-label="${ui('close')}" title="${ui('close')}">×</a></div>` : '';
       scroller.innerHTML = panelBar + (chain ? chainPage(chain) : saga ? sagaPage(saga) : panel ? pages[panel]() :
         missing ? entryHeading(ui('missing')) + anchor('#/ek', ui('goHome'), 'button') :
         base.zone ? zonePage(base.zone) : continentPage(base.continent, journeyStyle));
-      if (saga || panel || missing) scroller.querySelector('.entry-heading').insertAdjacentHTML('afterend', journeyCard());
-      if (chain) scroller.insertAdjacentHTML('beforeend', journeyCard());
+      if (chain || panel === 'guide') scroller.insertAdjacentHTML('beforeend', journeyCard());
+      else if (saga || panel || missing) scroller.querySelector('.entry-heading').insertAdjacentHTML('afterend', journeyCard());
       $('journey-summary').value = draft;
       if (J) $('journey-import').open = Boolean(importOpen || importError);
       for (const id of openChapters) {

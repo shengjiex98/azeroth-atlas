@@ -5,6 +5,7 @@
   'use strict';
   const L = (en, zh = '') => ({ en, zh });
   const sources = {
+    ...ALLIANCE_DUNGEON_GUIDE.sources,
     'ul-chain': { title: L('Lescovar Incident quest chain', '莱斯科瓦事件任务链'), url: 'https://warcraft.wiki.gg/wiki/Lescovar_Incident_quest_chain', note: L('Each quest of The Unsent Letter, from VanCleef’s letter to the audience in the Keep.', '《未寄出的信》的每个任务，从范克里夫的信到要塞中的觐见。') },
     'ul-onyxia': { title: L('Onyxia', '奥妮克希亚'), url: 'https://warcraft.wiki.gg/wiki/Onyxia', note: L('Onyxia as Lady Katrana Prestor, the Stonemasons’ quarrel, and the king’s abduction.', '化身卡特拉娜·普瑞斯托的奥妮克希亚、石匠之争与国王被掳。') },
     'md-start': { title: L('The Missing Diplomat', '失踪的使节'), url: 'https://www.wowhead.com/classic/quest=1274', note: L('The chain’s quest text, from Bishop DeLavey to Jaina Proudmoore (Wowhead Classic, quests 1274 to 1267).', '这条任务链的任务文本，从德拉维主教到吉安娜·普罗德摩尔（Wowhead 经典旧世，任务 1274 至 1267）。') },
@@ -2119,7 +2120,7 @@
       sourceIds: ['stalvan-chain', 'stalvan-wiki']
     },
     'defias-brotherhood': untold,
-    'onyxia-alliance': untold,
+    ...ALLIANCE_DUNGEON_GUIDE.stories,
     'dun-modr': {
       hook: L('The Dark Irons have blown up a bridge, taken a dwarven town, and left a handful of survivors to hold the road north.',
         '黑铁矮人炸毁了一座桥，攻占了一座矮人城镇，只留下寥寥几个幸存者守着北上的道路。'),
