@@ -58,6 +58,7 @@ local function text()
     add("/rosetta journal off, on, or status controls the journal and shows its status.")
     add("/rn or /rosetta note toggles Notes. Add text after either command to append a line to the selected note.")
     add("Use $1g20s for a price or @today for the date. Both become chips in slash appends or before a space in the editor.")
+    add("/spikes or the Spikes button reports the worst addon spikes and hitches of the last 20 s. /spikes 60 picks the span; /spikes button hides or shows the button.")
     add(GREY .. "Exported data reaches disk on /reload, logout or exit.|r")
     return table.concat(out, "\n")
 end

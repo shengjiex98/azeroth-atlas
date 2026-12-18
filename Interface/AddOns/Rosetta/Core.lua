@@ -177,6 +177,7 @@ SlashCmdList.ROSETTA = function(msg)
     if command and command:lower() == "note" and ns.noteCommand then return ns.noteCommand(args) end
     if command and command:lower() == "route" then return ns.routeCommand(args) end
     if command and command:lower() == "bag" then return BagCheck.command(args) end
+    if command and command:lower() == "spikes" then return ns.spikesCommand(args) end
     msg = strtrim(msg or ""):lower()
     if msg == "snap" then return snapshot() end
     if msg == "export" then return export() end
