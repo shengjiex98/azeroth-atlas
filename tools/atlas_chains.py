@@ -557,11 +557,22 @@ def read_pick_details(path):
 
 
 def pick_parts(pick):
-    return pick["parts"] if "parts" in pick else [pick["firstQuest"]]
+    if "parts" in pick:
+        return pick["parts"]
+    return [pick["firstQuest"]] if "firstQuest" in pick else []
 
 
-def pick_labels(picks):
-    return {part: pick["id"] for pick in picks for part in pick_parts(pick)}
+def pick_labels(picks, chains=()):
+    labels = defaultdict(list)
+    by_quest = {quest["id"]: chain["firstQuest"]["id"] for chain in chains
+                for step in chain["steps"] for quest in step["quests"]}
+    for pick in picks:
+        parts = pick_parts(pick)
+        if "questIds" in pick:
+            parts = dict.fromkeys(by_quest[qid] for qid in pick["questIds"] if qid in by_quest)
+        for part in parts:
+            labels[part].append(pick["id"])
+    return {part: ", ".join(ids) for part, ids in labels.items()}
 
 
 def read_picks(path=TOOLS / "data/chain_picks.json"):
@@ -582,7 +593,29 @@ SITE_OBJECTIVES = {
 }
 
 
-def site_chains(chains, picks):
+def selected_parts(pick, profiles, continents):
+    quest_ids = pick["questIds"]
+    wanted = set(quest_ids)
+    if not wanted or len(wanted) != len(quest_ids):
+        raise ValueError(f"Pick {pick['id']} needs unique quest IDs")
+
+    faction = pick.get("faction")
+    profile = next((row for row in profiles if row["profile"] == faction), None)
+    if profile is None:
+        raise ValueError(f"Pick {pick['id']} needs a supported faction")
+    scoped = {**profile, "quests": [quest for quest in profile["quests"]
+                                    if quest["id"] in wanted and quest["faction"] in (faction, "Both")]}
+    parts = rank_chains([scoped], continents, min_quests=1)
+    by_quest = {quest["id"]: index for index, part in enumerate(parts)
+                for step in part["steps"] for quest in step["quests"]}
+    missing = wanted - by_quest.keys()
+    if missing:
+        raise ValueError(f"Pick {pick['id']} has unavailable {faction} quests: {sorted(missing)}")
+    # Independent components follow the editorial order. The quest graph orders linked steps.
+    return [parts[index] for index in dict.fromkeys(by_quest[qid] for qid in quest_ids)]
+
+
+def site_chains(chains, picks, *, profiles=(), continents=None):
     def localized(names, fallback=""):
         en = names.get("enUS") or fallback
         return {"en": en, "zh": names.get("zhCN") or en}
@@ -617,6 +650,8 @@ def site_chains(chains, picks):
                         continue
                     label = localized(row["name"], row.get("description", ""))
                     kind = kinds.get(row["kind"], "other")
+                    if not label["en"]:
+                        kind, label = "other", localized(quest["name"], "Quest objective")
                     if row["kind"] == "npc" and (quest["id"], row["id"]) in talk_objectives:
                         kind = "talk"
                     if label["en"] == label["zh"] and label["en"] in SITE_OBJECTIVES:
@@ -631,12 +666,15 @@ def site_chains(chains, picks):
     published, claimed = {}, {}
     for pick in picks:
         pick_id = pick["id"]
-        parts = []
-        for part_id in pick_parts(pick):
-            if part_id not in by_first:
-                raise ValueError(f"Pick {pick_id} has unknown part {part_id}. "
-                                 "Expected a chain's first quest or a standalone quest.")
-            parts.append(by_first[part_id])
+        if "questIds" in pick:
+            parts = selected_parts(pick, profiles, continents)
+        else:
+            parts = []
+            for part_id in pick_parts(pick):
+                if part_id not in by_first:
+                    raise ValueError(f"Pick {pick_id} has unknown part {part_id}. "
+                                     "Expected a chain's first quest or a standalone quest.")
+                parts.append(by_first[part_id])
         if not parts:
             raise ValueError(f"Pick {pick_id} has no parts")
 
@@ -654,14 +692,16 @@ def site_chains(chains, picks):
         title = localized(parts[0]["firstQuest"]["name"])
         if isinstance(pick.get("title"), str):
             title["en"] = pick["title"]
+            if "questIds" in pick:
+                title["zh"] = pick["title"]
         elif pick.get("title"):
             title.update(pick["title"])
         sources = [part["signals"] for part in parts]
         factions = {source["faction"] for source in sources}
-        faction = next(iter(factions)) if len(factions) == 1 else "Both"
+        faction = pick.get("faction") or (next(iter(factions)) if len(factions) == 1 else "Both")
         levels = [level for source in sources for level in source["levelSpan"] or []]
-        continents = {continent for source in sources for continent in source["continents"]}
-        signals = {"steps": len(steps), "maps": len(zones), "continents": len(continents),
+        covered_continents = {continent for source in sources for continent in source["continents"]}
+        signals = {"steps": len(steps), "maps": len(zones), "continents": len(covered_continents),
                    **{key: sum(source[key] for source in sources)
                       for key in ("elite", "rareElite", "boss", "dungeonSteps")}}
         published[pick_id] = {"id": pick_id, "title": title, "faction": faction,
@@ -723,10 +763,11 @@ def main():
         db = questiedb()
         profiles = [json.loads(subprocess.check_output(["lua5.1", TOOLS / "quest_dump.lua", faction], cwd=db))
                     for faction in FACTIONS]
-        chains = rank_chains(profiles, map_continents(), journey, min_quests=1 if args.site else 2)
+        continents = map_continents()
+        chains = rank_chains(profiles, continents, journey, min_quests=1 if args.site else 2)
         picks = read_pick_details(TOOLS / "data/chain_picks.json")
         if args.site:
-            write_site(args.site, site_chains(chains, picks))
+            write_site(args.site, site_chains(chains, picks, profiles=profiles, continents=continents))
             chains = [chain for chain in chains if chain["signals"]["questCount"] >= 2]
             for rank, chain in enumerate(chains, 1):
                 chain["rank"] = rank
@@ -736,7 +777,7 @@ def main():
                 output.write("\n")
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"atlas_chains: {error}\n")
-    for line in markdown(chains, args.journey is not None, pick_labels(picks)):
+    for line in markdown(chains, args.journey is not None, pick_labels(picks, chains)):
         print(line)
 
 

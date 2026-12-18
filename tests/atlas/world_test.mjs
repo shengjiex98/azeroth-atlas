@@ -4,12 +4,12 @@ import { test } from 'node:test';
 import { createContext, runInContext } from 'node:vm';
 
 const context = createContext({});
-for (const file of ['data/world.js', 'data/chains.js', 'data/geo.js', 'i18n.js']) {
+for (const file of ['data/guide-stories.js', 'data/world.js', 'data/chains.js', 'data/geo.js', 'i18n.js']) {
   const source = readFileSync(new URL('../../lore/atlas/' + file, import.meta.url), 'utf8');
   runInContext(source, context, { filename: file });
 }
-const { WORLD, CHAINS, GEO, LORE_UI, LORE_ZONE_NAMES } = runInContext(
-  '({ WORLD, CHAINS, GEO, LORE_UI, LORE_ZONE_NAMES })', context
+const { WORLD, CHAINS, GEO, LORE_UI, LORE_ZONE_NAMES, ALLIANCE_DUNGEON_GUIDE } = runInContext(
+  '({ WORLD, CHAINS, GEO, LORE_UI, LORE_ZONE_NAMES, ALLIANCE_DUNGEON_GUIDE })', context
 );
 
 test('every map zone has complete bilingual lore and a matching brief', () => {
@@ -157,6 +157,10 @@ test('the picked chains and their authored lore share valid IDs', () => {
   assert.deepEqual(Object.keys(CHAINS).sort(), ids);
   assert.deepEqual(Object.keys(WORLD.chains).sort(), ids);
   function localized(value, path) {
+    if (typeof value === 'string') {
+      assert.ok(value.trim(), `${path} is missing English text`);
+      return;
+    }
     for (const language of ['en', 'zh']) {
       assert.ok(typeof value?.[language] === 'string' && value[language].trim(), `${path} is missing ${language}`);
     }
@@ -194,6 +198,22 @@ test('the picked chains and their authored lore share valid IDs', () => {
     for (const link of links) assert.ok(Object.hasOwn(CHAINS, link), `${id} links to unknown chain ${link}`);
     for (const source of sourceIds) assert.ok(Object.hasOwn(WORLD.sources, source), `${id} cites unknown source ${source}`);
   }
+});
+
+test('every Alliance Dungeon Guide section links authored quest stories', () => {
+  const { sections, stories } = ALLIANCE_DUNGEON_GUIDE;
+  assert.equal(sections.length, 26);
+  assert.equal(new Set(sections.map(section => section.title)).size, sections.length);
+  for (const { title, storyIds } of sections) {
+    assert.ok(title.trim() && storyIds.length, 'Guide sections need a title and stories');
+    assert.equal(new Set(storyIds).size, storyIds.length, `${title} repeats a story link`);
+    for (const id of storyIds) {
+      assert.ok(WORLD.chains[id]?.chapters.length, `${title} links an unwritten story: ${id}`);
+      assert.notEqual(CHAINS[id].faction, 'Horde', `${title} links a Horde-only story: ${id}`);
+    }
+  }
+  const linked = new Set(sections.flatMap(section => section.storyIds));
+  for (const id of Object.keys(stories)) assert.ok(linked.has(id), `Guide story ${id} has no section`);
 });
 
 test('the site chains have ordered steps and representative map points', () => {

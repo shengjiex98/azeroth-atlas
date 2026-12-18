@@ -12,3 +12,4 @@ node_modules/
 /Interface/AddOns/!FuncProbe/Control.lua
 
 /tools/.cache/
+/.claude/worktrees/

@@ -20,6 +20,11 @@ WoW: Forever. [Open the Azeroth Atlas](https://shengjiex98.github.io/azeroth-atl
 The atlas builds the journey and stores the summary in your browser. Use the
 character picker to switch journeys or **Remove** to delete the selected summary.
 
+Open **Menu → Guide stories** for the RestedXP Forever Alliance Dungeon Guide
+from Riverglades through level 60. The stories follow the guide's section
+order and include follow-up quests. An imported Alliance journey shows
+your progress and keeps unplayed story chapters behind **Read ahead**.
+
 ## Rosetta commands
 
 | Command | What it does |
@@ -86,10 +91,12 @@ their spawns belong to the representative cluster. Steps with an instance
 objective earn two points, and raid-flagged steps earn one (up to ten combined).
 Ties use the first quest ID.
 
-Picks in `tools/data/chain_picks.json` include a reason and either a single
-`firstQuest` or a `parts` list in story order. Each part is the first quest of
-a candidate chain or the ID of a standalone quest. The table's Pick column
-lists the pick for each candidate chain used as a part.
+Picks in `tools/data/chain_picks.json` can use a single `firstQuest` or a
+`parts` list containing the first quests of candidate chains and standalone
+quest IDs. A story that follows selected quests uses `questIds` and a
+`faction`. QuestieDB orders linked steps, and independent parts retain their
+story order. The table's Pick column shows which stories use quests from each
+candidate.
 Regenerate the atlas data from those picks with the same cached QuestieDB release.
 
 ```sh

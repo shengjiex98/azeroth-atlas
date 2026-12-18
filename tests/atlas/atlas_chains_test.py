@@ -21,13 +21,19 @@ def profile(quests, **data):
 
 
 class AtlasChainsTest(unittest.TestCase):
-    def test_picks_are_unique_and_explained(self):
+    def test_picks_use_one_selection_format(self):
         picks = json.loads((Path(__file__).parents[2] / "tools/data/chain_picks.json").read_text())["picks"]
         self.assertEqual(len({pick["id"] for pick in picks}), len(picks))
         labels = read_picks()
         part_count = 0
         for pick in picks:
-            self.assertNotEqual("firstQuest" in pick, "parts" in pick)
+            self.assertEqual(sum(key in pick for key in ("firstQuest", "parts", "questIds")), 1)
+            if "questIds" in pick:
+                self.assertIn(pick["faction"], ("Alliance", "Horde"))
+                self.assertTrue(pick["questIds"])
+                self.assertEqual(len(pick["questIds"]), len(set(pick["questIds"])))
+                self.assertTrue(all(isinstance(qid, int) for qid in pick["questIds"]))
+                continue
             parts = pick["parts"] if "parts" in pick else [pick["firstQuest"]]
             self.assertTrue(parts)
             for part in parts:
@@ -93,6 +99,28 @@ class AtlasChainsTest(unittest.TestCase):
         picks = [{"id": "first", "firstQuest": 5}, {"id": "second", "parts": [9, 5]}]
         with self.assertRaisesRegex(ValueError, "Quest 5 is claimed by picks first and second"):
             site_chains(chains, picks)
+
+    def test_site_limits_curated_quests_to_the_requested_faction_and_steps(self):
+        profiles = [
+            profile([quest(3, nextQuestInChain=5), quest(5, preQuestSingle=[3]),
+                     quest(6, preQuestSingle=[5]), quest(7, faction="Horde"),
+                     quest(10, objectives={"1": [[11]]})],
+                    npcs={"11": {"name": {"enUS": "Target"},
+                                 "spawns": [{"uiMap": 101, "points": [[50, 50]]}]}}),
+            profile([quest(7, faction="Horde")], profile="Horde"),
+        ]
+        continents = {101: 1415}
+        candidates = rank_chains(profiles, continents, min_quests=1)
+        pick = {"id": "story", "questIds": [10, 5, 6], "faction": "Alliance", "title": "Curated story"}
+        result = site_chains(candidates, [{"id": "legacy", "firstQuest": 7}, pick],
+                             profiles=profiles, continents=continents)["story"]
+        self.assertEqual(result["faction"], "Alliance")
+        self.assertEqual(result["signals"]["continents"], 1)
+        self.assertEqual([(step["id"], step["after"]) for step in result["steps"]],
+                         [(10, []), (5, []), (6, [5])])
+        self.assertEqual(pick_labels([pick], candidates), {10: "story", 3: "story"})
+        with self.assertRaisesRegex(ValueError, r"unavailable Alliance quests: \[7\]"):
+            site_chains(candidates, [{**pick, "questIds": [5, 7]}], profiles=profiles, continents=continents)
 
     def test_site_first_quest_pick_keeps_the_single_chain_format(self):
         first = quest(5, faction="Alliance", nextQuestInChain=7, name={"enUS": "First", "zhCN": "First localized"})
