@@ -2,7 +2,7 @@
 
 This repo holds the Azeroth Atlas lore site (`lore/`), the Rosetta and Func Probe addons (`Interface/AddOns/`), tools for World of Warcraft: Forever data (`tools/`), and its homelab tasks (`homelab/`).
 
-On the Pi, `FOREVER_DATA_DIR` names the synced folder that holds the game's `WTF/`. Before WoW work there, read `$FOREVER_DATA_DIR/notes/CLAUDE.md`: it is private and covers the machines, sync, accounts and characters. Keep reports and other personal output in `$FOREVER_DATA_DIR/notes/`, not in this public repo.
+On the homelab host, `homelab/README.md` names the synced data folder that holds the game's `WTF/`; tools take it as `FOREVER_DATA_DIR`. Before WoW work there, read `notes/CLAUDE.md` in that folder: it is private and covers the machines, sync, accounts, characters, and what earlier sessions learned. Keep reports and other personal output in `notes/`, not in this public repo.
 
 ## Goal
 
