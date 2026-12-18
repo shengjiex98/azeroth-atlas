@@ -36,12 +36,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y lua5.1
-      - name: Test Rosetta
+      - name: Test the addons
         run: |
-          for file in tests/rosetta/*_test.lua; do
+          for file in tests/rosetta/*_test.lua tests/funcprobe/*_test.lua; do
             lua5.1 "$file"
           done
       - name: Check addon Lua syntax
         run: |
           shopt -s globstar
-          luac5.1 -p Interface/AddOns/Rosetta/**/*.lua
+          luac5.1 -p Interface/AddOns/**/*.lua

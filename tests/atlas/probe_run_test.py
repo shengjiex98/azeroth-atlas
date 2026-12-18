@@ -22,6 +22,16 @@ class SavedPathTest(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     probe_run.saved_path()
 
+    def test_needs_the_data_folder(self):
+        with mock.patch.object(probe_run, "SRV", None):
+            with self.assertRaises(SystemExit):
+                probe_run.saved_path()
+
+
+class AddonDirTest(unittest.TestCase):
+    def test_points_at_the_checkouts_addon(self):
+        self.assertEqual(probe_run.addon_dir().parts[-3:], ("Interface", "AddOns", "!FuncProbe"))
+
 
 if __name__ == "__main__":
     unittest.main()

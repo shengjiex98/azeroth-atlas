@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Func Probe
+## Notes: Times the functions and frame scripts of chosen addons and saves the frames where they ran slow. Switches itself off after a time window.
+## SavedVariables: FuncProbeDB
+## DefaultState: disabled
+
+Control.lua
+FuncProbe.lua
