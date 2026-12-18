@@ -8,4 +8,7 @@ node_modules/
 .stignore
 *.sync-conflict-*
 
+# Written by tools/probe_run.py on the machine that serves the addon.
+/Interface/AddOns/!FuncProbe/Control.lua
+
 /tools/.cache/

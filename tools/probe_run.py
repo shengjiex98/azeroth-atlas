@@ -17,6 +17,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -27,16 +28,24 @@ if __package__:
 else:
     from sv_to_json import Parser
 
-# The Pi's Syncthing folders for the game's WTF and the probe addon.
-SRV = Path(os.environ.get("FOREVER_DATA_DIR", Path.home() / "srv/wow-forever"))
-ADDON_DIR = SRV / "AddOns/!FuncProbe"
+# The synced folder holding the game's WTF directory.
+SRV = Path(os.environ["FOREVER_DATA_DIR"]) if os.environ.get("FOREVER_DATA_DIR") else None
 _NAME = re.compile(r"[A-Za-z0-9_.:@!/>-]+")
 # A plan step with at least this many unbilled long frames after login counts as stuttering.
 STUTTER_FRAMES = 10
 
 
+def addon_dir() -> Path:
+    """The probe addon in the main checkout, which Syncthing serves, even when run from a worktree."""
+    common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                            cwd=Path(__file__).parent, capture_output=True, text=True, check=True).stdout
+    return Path(common.strip()).parent / "Interface/AddOns/!FuncProbe"
+
+
 def saved_path() -> Path:
     """The account's !FuncProbe SavedVariables; the WTF folder holds one account."""
+    if SRV is None:
+        raise SystemExit("Set FOREVER_DATA_DIR to the folder that holds WTF/")
     accounts = sorted(p for p in (SRV / "WTF/Account").iterdir() if (p / "SavedVariables").is_dir())
     if len(accounts) != 1:
         raise SystemExit(f"Expected one account under {SRV / 'WTF/Account'}, found {len(accounts)}")
@@ -79,7 +88,7 @@ def write_control(run_id: str | None = None, watch: bool = False, seconds: int =
             steps.append(f"[{int(step)}] = {{ {', '.join(pairs)} }}")
         fields.append("stepGlobals = { " + ", ".join(steps) + " }")
     text = "-- Written by tools/probe_run.py on the Pi.\nFuncProbeControl = { " + ", ".join(fields) + " }\n"
-    (ADDON_DIR / "Control.lua").write_text(text)
+    (addon_dir() / "Control.lua").write_text(text)
 
 
 def read_db() -> dict | None:
