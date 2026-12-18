@@ -1,8 +1,8 @@
 # Azeroth Atlas and WoW Forever
 
-This repo holds the Azeroth Atlas lore site (`lore/`), the Rosetta and Func Probe addons (`Interface/AddOns/`), tools for World of Warcraft: Forever data (`tools/`), and its homelab tasks (`homelab/`).
+This repo holds the Azeroth Atlas lore site (`lore/`), the Rosetta and Func Probe addons (`Interface/AddOns/`), tools for World of Warcraft: Forever data (`tools/`), and its Hearth tasks (`hearth/`).
 
-On the homelab host, `homelab/README.md` names the synced data folder that holds the game's `WTF/`; tools take it as `FOREVER_DATA_DIR`. Before WoW work there, read `notes/CLAUDE.md` in that folder: it is private and covers the machines, sync, accounts, characters, and what earlier sessions learned. Keep reports and other personal output in `notes/`, not in this public repo.
+On the Hearth host, `hearth/README.md` names the synced data folder that holds the game's `WTF/`; tools take it as `FOREVER_DATA_DIR`. Before WoW work there, read `notes/CLAUDE.md` in that folder: it is private and covers the machines, sync, accounts, characters, and what earlier sessions learned. Keep reports and other personal output in `notes/`, not in this public repo.
 
 ## Goal
 
@@ -34,4 +34,4 @@ World of Warcraft: Forever (flavor `wowf`) launched in November 2026. It runs Cl
 
 - Rosetta exports character data for AI tools and the atlas; see its README. It was called CharSnapshot until 2026-11-20.
 - Func Probe times chosen addons' functions and saves slow frames to `FuncProbeDB`; see its README. `tools/probe_run.py` runs a test and prints the result. `--plan FAMILIES.json` bisects addon families in about log2(n) one-click steps and restores them afterwards.
-- Syncthing serves both addon folders from the Pi's main checkout, so whatever that checkout holds reaches the game computers. After a merge, deploy with `git pull --ff-only` there (homelab's apply also fast-forwards it). Never switch branches or commit in the main checkout; work in a worktree.
+- Syncthing serves both addon folders from the Pi's main checkout, so whatever that checkout holds reaches the game computers. After a merge, deploy with `git pull --ff-only` there (Hearth's apply also fast-forwards it). Never switch branches or commit in the main checkout; work in a worktree.
