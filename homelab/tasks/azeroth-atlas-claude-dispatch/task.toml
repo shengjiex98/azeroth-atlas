@@ -1,0 +1,20 @@
+description = "Claude Code remote control server for the azeroth-atlas checkout"
+
+# This folder is azeroth-atlas's adapter to the homelab stack
+# (github.com/shengjiex98/homelab). A second server beside homelab's own
+# claude-dispatch, because one server serves one directory. Setup and operating
+# notes are in homelab's tasks/claude-dispatch/README.md.
+[schedule]
+daemon = true
+
+[run]
+exec = ["bash", "run.sh"]
+
+[env]
+TARGET_DIR = "${APP_DIR}"
+SESSION_NAME = "pi-azeroth-atlas"
+# Counts against the same memory as homelab's claude-dispatch CAPACITY.
+CAPACITY = "3"
+PERMISSION_MODE = "auto"
+# Sessions inherit it; CLAUDE.md and the tools read the synced game data from here.
+FOREVER_DATA_DIR = "${SRV_DIR}/wow-forever"
