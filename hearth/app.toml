@@ -1,0 +1,8 @@
+# This app's dashboard tile, in Hearth's app.toml format.
+title = "Rosetta Summary"
+description = "Latest WoW Forever journey summary"
+icon = "mdi-content-copy"
+category = "games"
+link = "/files/rosetta-summary.txt"
+copy = true
+status = "/files/rosetta-summary.json"

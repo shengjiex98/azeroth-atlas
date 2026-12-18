@@ -1,7 +1,7 @@
 description = "Publish the latest Rosetta journey summary for the homepage tile"
 
 # Syncthing delivers Rosetta.lua after a /reload or logout on a game computer.
-# The homepage's Rosetta Summary tile copies the file this writes.
+# The dashboard's Rosetta Summary tile copies the file this writes.
 [schedule]
 every = "2m"
 
@@ -11,3 +11,5 @@ exec = ["bash", "run.sh"]
 [env]
 FOREVER_DATA_DIR = "${SRV_DIR}/wow-forever"
 OUTPUT = "${HOMEPAGE_FILES_DIR}/rosetta-summary.txt"
+# The tile shows who the summary belongs to from this; see hearth/app.toml.
+STATUS = "${HOMEPAGE_FILES_DIR}/rosetta-summary.json"
