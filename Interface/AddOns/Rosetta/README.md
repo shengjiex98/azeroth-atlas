@@ -1,6 +1,6 @@
 # Rosetta
 
-Version 1.8.1
+Version 1.9.0
 
 Exports the logged-in character's data to the account SavedVariables file
 `WTF/Account/<account>/SavedVariables/Rosetta.lua`, under `RosettaDB.characters["<Name>-<Realm>"]`.
@@ -26,6 +26,7 @@ Exports the logged-in character's data to the account SavedVariables file
 | `summary` | compact journey export for the Azeroth Atlas | `/rosetta export`, `/reload`, and logout |
 | `maps` | each zone's rectangle on its continent map and its world corners (for the lore atlas) | login |
 | `notes` | account-wide notes shared by all characters | edits and slash appends |
+| `spikes` | the last 20 spike reports, from every computer, and the Spikes button position | each report |
 
 Each snapshot section is rebuilt only when one of its events fires, at most once per second (`DEBOUNCE_SECONDS` in `Core.lua`).
 A section that fails stores its error in `errors.<section>`; `costMs.<section>` records the last rebuild time.
@@ -112,6 +113,23 @@ Rosetta reminds you once per capital visit when there are at least three items
 to bank or any obsolete quest items. It lists bankable items when the bank opens
 and can repeat the quest advice at most every ten minutes when four or fewer
 normal bag slots are free.
+
+## Spikes
+
+Rosetta reads the client's addon profiler every frame and keeps the last
+120 seconds. After a stutter, click the movable **Spikes** button or type
+`/spikes` (also `/rosetta spikes`) to see the last 20 seconds:
+
+- the worst frame per addon, its count of frames over 5 ms, and its total time
+- hitches, frames at least twice the usual frame time, split into addon time and
+  "not addons" (the game itself)
+- the longest frame in each second
+
+The 10 s, 20 s, 60 s and 120 s buttons re-read the same moment over a different
+span, and `/spikes 60` opens at that span. `/spikes button` hides or shows the
+button. The last 20 reports are saved to `RosettaDB.spikes.reports`. Rosetta's
+own time includes the tracker; the report's last line gives the tracker's peak.
+It replaces the standalone Spike Probe addon.
 
 ## Notes
 
