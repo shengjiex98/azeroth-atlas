@@ -371,12 +371,12 @@ fill(1, stack(trade, 2))
 fill(2, stack(professionBag))
 fill(5, stack(reagentBag))
 fire("BANKFRAME_OPENED")
-local bankList = output()
+eq(output(), "", "opening the bank prints nothing")
+local bankList = slash():match("Bank: .*$")
 includes(bankList, items[trade].link .. " x5")
 for _, id in ipairs({ gear, recipe, container, misc }) do includes(bankList, items[id].link) end
 for _, id in ipairs({ hearth, potion, reagent, ammo, key, apiStarter, dbStarter, marked, activeObjective,
     professionBag, reagentBag, equippedBag }) do excludes(bankList, items[id].link) end
-includes(bankList, "/rosetta bag deposit")
 includes(slash("  BaG KeEp " .. items[trade].link), "Keeping " .. items[trade].link)
 eq(RosettaDB.bagKeep[trade], true, "keep is account-wide")
 includes(slash("bag keep"), items[trade].link)
@@ -385,28 +385,23 @@ includes(slash("bag keep " .. items[trade].link), "Removed from keep list")
 eq(RosettaDB.bagKeep[trade], nil, "toggle clears the saved item")
 includes(slash("bag keep " .. items[marked].link), "Keeping " .. items[marked].link)
 excludes(slash(), items[marked].link)
-report("PASS bankable classes and bag types, bank opening, counts and keep list")
+report("PASS bankable classes and bag types, silent bank opening, counts and keep list")
 
-fill(0, stack(gear), stack(recipe))
+fill(0, stack(gear), stack(trade, 2), stack(recipe))
 fill(1)
 map = 1454
 fire("PLAYER_ENTERING_WORLD")
-eq(output(), "", "only two bankable items on entry")
+eq(output(), "", "bankable items alone do not remind")
 map = 1426
 fire("ZONE_CHANGED_NEW_AREA")
-fill(0, stack(gear), stack(trade, 2))
+fill(0, stack(gear), stack(unused))
 map = 1454
 fire("ZONE_CHANGED_NEW_AREA")
-includes(output(), "Orgrimmar: 3 items can go to the bank, 0 quest items can be deleted.")
+eq(output(), "Orgrimmar: 1 quest item can be deleted. /rosetta bag lists them.",
+    "capital reminder counts quest items only")
 fire("ZONE_CHANGED_NEW_AREA")
 fire("PLAYER_ENTERING_WORLD")
 eq(output(), "", "one reminder per visit")
-map = 1426
-fire("ZONE_CHANGED_NEW_AREA")
-fill(0, stack(unused))
-map = 1454
-fire("ZONE_CHANGED_NEW_AREA")
-includes(output(), "Orgrimmar: 0 items can go to the bank, 1 quest item can be deleted.")
 
 fill(0, stack(unused), nil, nil, nil, nil, nil)
 local before = bagReads
@@ -428,7 +423,7 @@ eq(output(), "", "ten-minute nudge cooldown")
 advance(1)
 fire("BAG_UPDATE_DELAYED")
 includes(output(), items[unused].link)
-report("PASS capital entry, leaving and reentry, quest-only reminder and low-space cooldown")
+report("PASS capital entry, one reminder per visit, quest-only reminder and low-space cooldown")
 
 fire("BANKFRAME_CLOSED")
 eq(slash("bag deposit"), "The bank is closed.", "closed bank")

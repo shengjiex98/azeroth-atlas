@@ -251,11 +251,11 @@ local function checkCity(recheck)
     if map ~= city then city, cityAnnounced = map, false end
     local name = CAPITALS[map]
     if not name then return end
-    local _, _, questCount, bankCount = scan(true, true)
-    if questCount == 0 and bankCount < 3 then return end
+    local _, _, questCount = scan(true, false)
+    if questCount == 0 then return end
     cityAnnounced = true
-    say(("%s: %d item%s can go to the bank, %d quest item%s can be deleted. /rosetta bag lists them.")
-        :format(name, bankCount, bankCount == 1 and "" or "s", questCount, questCount == 1 and "" or "s"))
+    say(("%s: %d quest item%s can be deleted. /rosetta bag lists them.")
+        :format(name, questCount, questCount == 1 and "" or "s"))
 end
 
 function BagCheck.indexReady()
@@ -425,12 +425,6 @@ function BagCheck.onEvent(event)
         checkCity(false)
     elseif event == "BAG_UPDATE_DELAYED" then
         checkLowSpace()
-    elseif event == "BANKFRAME_OPENED" then
-        local _, bank = scan(false, true)
-        if #bank > 0 then
-            printBank(bank)
-            say("Use /rosetta bag deposit to move these items.")
-        end
     elseif event == "BANKFRAME_CLOSED" and deposit then
         deposit.stopped = "The bank closed."
     end
