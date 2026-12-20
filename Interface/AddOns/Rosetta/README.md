@@ -1,6 +1,6 @@
 # Rosetta
 
-Version 1.9.0
+Version 1.9.1
 
 Exports the logged-in character's data to the account SavedVariables file
 `WTF/Account/<account>/SavedVariables/Rosetta.lua`, under `RosettaDB.characters["<Name>-<Realm>"]`.
@@ -109,10 +109,9 @@ Ctrl + mouse wheel or `/rr opacity N` (0–100), even while locked.
   while out of combat. Quest items, quest starters, consumables, reagents, keys,
   projectiles, and the hearthstone stay in your bags.
 
-Rosetta reminds you once per capital visit when there are at least three items
-to bank or any obsolete quest items. It lists bankable items when the bank opens
-and can repeat the quest advice at most every ten minutes when four or fewer
-normal bag slots are free.
+Rosetta reminds you once per capital visit when you carry obsolete quest items,
+and repeats the advice at most every ten minutes when four or fewer normal bag
+slots are free.
 
 ## Spikes
 
