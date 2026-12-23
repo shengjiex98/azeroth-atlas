@@ -21,7 +21,8 @@ World of Warcraft: Forever (flavor `wowf`) launched in November 2026. It runs Cl
 ## Game data
 
 - Account SavedVariables: `WTF/Account/<account>/SavedVariables/`. Per character: `WTF/Account/<account>/91/<Name>-<Realm>/SavedVariables/`.
-- SavedVariables are written only on `/reload`, logout, or exit. New addon folders are picked up after returning to character select or restarting the client.
+- SavedVariables are written only on `/reload`, logout, or exit.
+- `/reload` picks up every addon change on Forever, new addon folders included; no client restart is needed.
 - Edit SavedVariables only while WoW is closed on every game computer. WoW rewrites them on exit, which overwrites the edit and can leave a `*.sync-conflict-*` file.
 - `tools/sv_to_json.py` converts a SavedVariables file to JSON for reading.
 - `tools/journey_summary.py ROSETTA_LUA CHARACTER` prints a character's journey `summary` for a character key or name prefix (e.g. `Lancet`); `--latest` picks the most recent export. Paste it into the atlas, or run `/rosetta export` in game.
