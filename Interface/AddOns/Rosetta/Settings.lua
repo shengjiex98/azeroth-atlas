@@ -55,6 +55,7 @@ local function text()
     add()
     add(GOLD .. "Commands|r")
     add("/rosetta opens this page. /rosetta snap or /csnap rebuilds the snapshot sections.")
+    add("/rosetta features opens the list of optional features.")
     add("/rosetta journal off, on, or status controls the journal and shows its status.")
     add("/rn or /rosetta note toggles Notes. Add text after either command to append a line to the selected note.")
     add("Use $1g20s for a price or @today for the date. Both become chips in slash appends or before a space in the editor.")
@@ -80,6 +81,7 @@ local category
 if Settings and Settings.RegisterCanvasLayoutCategory then
     category = Settings.RegisterCanvasLayoutCategory(panel, "Rosetta")
     Settings.RegisterAddOnCategory(category)
+    ns.settingsCategory = category
 elseif InterfaceOptions_AddCategory then
     InterfaceOptions_AddCategory(panel)
 end
