@@ -22,8 +22,8 @@ character picker to switch journeys or **Remove** to delete the selected summary
 
 Open **Menu → Guide stories** for the RestedXP Forever Alliance Dungeon Guide
 from Riverglades through level 60. The stories follow the guide's section
-order and include follow-up quests. An imported Alliance journey shows
-your progress and keeps unplayed story chapters behind **Read ahead**.
+order and include follow-up quests. An imported Alliance journey shows the
+chapter you reached and keeps unplayed ones behind **Read ahead**.
 
 ## Rosetta commands
 

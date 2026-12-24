@@ -85,8 +85,6 @@ class AtlasChainsTest(unittest.TestCase):
         self.assertEqual(story["zoneIds"], [101, 103, 102])
         self.assertEqual(story["levels"], [10, 35])
         self.assertEqual(story["faction"], "Both")
-        self.assertEqual(story["signals"], {"steps": 7, "maps": 3, "continents": 2,
-                                           "elite": 2, "rareElite": 1, "boss": 1, "dungeonSteps": 2})
 
     def test_site_rejects_a_part_that_is_neither_a_chain_start_nor_standalone(self):
         chains = rank_chains([profile([quest(5, nextQuestInChain=7), quest(7)])], {}, min_quests=1)
@@ -115,7 +113,6 @@ class AtlasChainsTest(unittest.TestCase):
         result = site_chains(candidates, [{"id": "legacy", "firstQuest": 7}, pick],
                              profiles=profiles, continents=continents)["story"]
         self.assertEqual(result["faction"], "Alliance")
-        self.assertEqual(result["signals"]["continents"], 1)
         self.assertEqual([(step["id"], step["after"]) for step in result["steps"]],
                          [(10, []), (5, []), (6, [5])])
         self.assertEqual(pick_labels([pick], candidates), {10: "story", 3: "story"})
@@ -130,8 +127,6 @@ class AtlasChainsTest(unittest.TestCase):
         self.assertEqual(legacy["story"], {
             "id": "story", "title": {"en": "Story", "zh": "First localized"}, "faction": "Alliance",
             "levels": [20, 25], "zoneIds": [],
-            "signals": {"steps": 2, "maps": 0, "continents": 0, "elite": 0,
-                        "rareElite": 0, "boss": 0, "dungeonSteps": 0},
             "steps": [
                 {"id": 5, "questIds": [5], "after": [], "name": {"en": "First", "zh": "First localized"},
                  "giver": None, "goals": [], "turnIn": None},

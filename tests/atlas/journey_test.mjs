@@ -194,9 +194,9 @@ test('sessions split on gaps over an hour using every timed event and report the
   );
   const sessions = journeySessions(journey);
   assert.deepEqual(sessions.map(({ events, ...facts }) => facts), [
-    { start: 50, end: 50, questCount: 0, route: [1429], startLevel: null, endLevel: 10 },
-    { start: 5000, end: 10100, questCount: 1, route: [1429, 1432, 1433], startLevel: 10, endLevel: 11 },
-    { start: 13701, end: 13701, questCount: 1, route: [1433], startLevel: 11, endLevel: 11 }
+    { start: 50, end: 50, route: [1429], startLevel: null, endLevel: 10 },
+    { start: 5000, end: 10100, route: [1429, 1432, 1433], startLevel: 10, endLevel: 11 },
+    { start: 13701, end: 13701, route: [1433], startLevel: 11, endLevel: 11 }
   ]);
   assert.deepEqual(sessions[1].events.map(event => event.type), ['L', 'R', 'A', 'R', 'D', 'Q', 'R', 'R']);
   assert.deepEqual(journeySessions(journal('Q||1433|160|260|102|b')), []);
@@ -230,12 +230,12 @@ test('session stories use timed turn-ins and accepts, prior completions and the 
   );
   const [, session] = journeySessions(journey);
   const stories = sessionStories(session, chains, journey, authored);
-  assert.deepEqual(stories.map(({ id, status, questCount }) => [id, status, questCount]), [
-    ['later', 'started', 1], ['backfilled', 'advanced', 1], ['accepted', 'started', 0],
-    ['started', 'started', 1], ['advanced', 'advanced', 1], ['finished', 'finished', 2]
+  assert.deepEqual(stories.map(({ id, status }) => [id, status]), [
+    ['later', 'started'], ['backfilled', 'advanced'], ['accepted', 'started'],
+    ['started', 'started'], ['advanced', 'advanced'], ['finished', 'finished']
   ]);
   assert.deepEqual(stories.find(story => story.id === 'advanced'), {
-    id: 'advanced', status: 'advanced', chapter: 1, latest: { t: 4030, map: 1432, x: 130, y: 230 }, questCount: 1
+    id: 'advanced', status: 'advanced', chapter: 1, latest: { t: 4030, map: 1432, x: 130, y: 230 }
   });
   assert.equal(stories.find(story => story.id === 'accepted').latest.t, 4050);
 });

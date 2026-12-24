@@ -173,15 +173,15 @@ test('the picked chains and their authored lore share valid IDs', () => {
     assert.ok(typeof value?.zh === 'string' && hasChinese(value.zh), `${path} is missing zh`);
   }
   for (const [id, { hook, chapters, meaning, cast, links, sourceIds }] of Object.entries(WORLD.chains)) {
-    if (hook !== null) localized(hook, `${id} hook`);
-    if (chapters.length) {
-      assert.deepEqual(Array.from(chapters.flatMap(chapter => chapter.stepIds)),
-        Array.from(CHAINS[id].steps, step => step.id), `${id} chapters must partition its steps in order`);
-    }
+    localized(hook, `${id} hook`);
+    assert.deepEqual(Array.from(chapters.flatMap(chapter => chapter.stepIds)),
+      Array.from(CHAINS[id].steps, step => step.id), `${id} chapters must partition its steps in order`);
     for (const chapter of chapters) {
       assert.ok(chapter.stepIds.length, `${id} has a chapter with no steps`);
       localized(chapter.title, `${id} chapter title`);
       localized(chapter.recap, `${id} chapter recap`);
+      assert.ok(chapter.text.some(paragraph => paragraph.quote), `${id} has a chapter where nobody speaks`);
+      assert.ok(chapter.text.length >= 3, `${id} has a chapter summarized instead of told`);
       for (const paragraph of chapter.text) {
         if (Object.hasOwn(paragraph, 'quote')) {
           localized(paragraph.quote, `${id} quote`);
@@ -191,10 +191,8 @@ test('the picked chains and their authored lore share valid IDs', () => {
         }
       }
     }
-    if (meaning !== null) {
-      localized(meaning.title, `${id} meaning title`);
-      for (const paragraph of meaning.text) localized(paragraph, `${id} meaning paragraph`);
-    }
+    localized(meaning.title, `${id} meaning title`);
+    for (const paragraph of meaning.text) localized(paragraph, `${id} meaning paragraph`);
     assert.equal(new Set(cast.map(person => person.id)).size, cast.length, `${id} repeats a cast ID`);
     for (const person of cast) {
       assert.ok(person.id, `${id} has a cast member with no ID`);
@@ -240,8 +238,6 @@ test('the site chains have ordered steps and representative map points', () => {
       assert.ok(step.goals.every(goal => goal.map != null && ['kill', 'loot', 'use', 'talk', 'other'].includes(goal.kind)));
     }
     assert.deepEqual([...chain.zoneIds], [...maps]);
-    assert.equal(chain.signals.steps, seen.size);
-    assert.equal(chain.signals.maps, maps.size);
   }
   const problems = [];
   checkData(CHAINS, 'CHAINS', problems);

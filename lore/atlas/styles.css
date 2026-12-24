@@ -912,17 +912,12 @@ html[lang="en"] .chapter-prose > p:first-child::first-letter {
 .chain-rows { list-style: none; margin: 0; padding: 0; }
 .chain-row { padding: 7px 0; border-bottom: 1px solid var(--line); }
 .chain-row:last-child { border-bottom: 0; }
-.chain-row a { display: inline-block; font-weight: 600; }
-.chain-row p { margin: 2px 0 0; font-size: .8125rem; line-height: 1.4; }
-.chain-row .chain-next { color: var(--soft-gold); }
+.chain-row .story-stamp { color: var(--muted); }
+.chain-row a { display: inline-block; font: 1.05rem/1.25 var(--serif); }
+.chain-row p { margin: 2px 0 0; font-size: .84rem; line-height: 1.45; }
 .chain-heading { position: relative; padding-right: 48px; }
 .chain-close { position: absolute; top: 0; right: 0; }
-.chain-parallel {
-  border-left: 2px solid var(--journey-bronze);
-  padding-left: 10px;
-}
-.chain-parallel > p { margin: 0 0 6px; color: var(--muted); font-size: .8125rem; }
-.chain-steps, .chain-parallel { display: grid; gap: 8px; }
+.chain-steps { display: grid; gap: 8px; }
 .chain-step {
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -964,7 +959,7 @@ html[lang="en"] .chapter-prose > p:first-child::first-letter {
   white-space: nowrap;
 }
 .chain-step-details { padding-left: 34px; font-size: .875rem; }
-.chain-step-details p, .chain-step-details ul { margin: 0 0 4px; }
+.chain-step-details p { margin: 0 0 4px; }
 .chain-step-meta {
   display: flex;
   flex-wrap: wrap;
