@@ -92,6 +92,10 @@
     'bs-jail': { title: L('Jail Break!', '冲破牢笼！'), url: 'https://www.wowhead.com/classic/quest=4322/jail-break', note: L('Windsor finally leaves the Dark Iron prison.', '温德索尔终于离开黑铁矮人的监狱。') },
     'bs-rend': { title: L('Oculus Illusions', '黑龙幻象'), url: 'https://www.wowhead.com/classic/quest=6569/oculus-illusions', note: L('The tale of the Blackrock claim to the Horde leadership.', '黑石氏族争夺部落领导权的故事。') },
     'bs-orders': { title: L('Blackhand’s Command', '黑手的命令'), url: 'https://www.wowhead.com/classic/quest=7761/blackhands-command', note: L('The orb and the hidden way to Blackwing Lair.', '宝珠和通往黑翼之巢的隐秘道路。') },
+    'story-statuette': { title: L('The Menethil Statuette', '米奈希尔雕像'), url: 'https://www.wowhead.com/forever/quest=98189', note: L('The statuette of King Terenas goes from Menethil Harbor to Stormwind.', '泰瑞纳斯国王的雕像从米奈希尔港送往暴风城。') },
+    'story-shadowbreaker': { title: L('Lord Grayson Shadowbreaker', '格雷森·沙东布瑞克公爵'), url: 'https://www.wowhead.com/forever/quest=98191', note: L('The paladin at the Cathedral receives the statuette.', '大教堂的圣骑士接下了雕像。') },
+    'story-stonetalon': { title: L('Covert Ops', '隐秘行动'), url: 'https://www.wowhead.com/classic/quest=1079', note: L('Gaxim’s plan to rob the Venture Company behind an explosion.', '加克希姆借爆炸掩护、窃取风险投资公司图纸的计划。') },
+    'story-masters': { title: L('The True Masters', '真正的主人'), url: 'https://www.wowhead.com/classic/quest=4185', note: L('Bolvar sends you to Lady Prestor for advice about dragons.', '伯瓦尔让你去向普瑞斯托女伯爵请教龙的事。') },
     'dw-classic': { title: L('Deadwind Pass in Classic', '经典旧世的逆风小径'), url: 'https://warcraft.wiki.gg/wiki/Deadwind_Pass_(Classic)', note: L('The pass, its ogres and the closed tower above the deserted village.', '小径、食人魔，以及废弃村庄上方大门紧闭的高塔。') },
     'dw-guardian': { title: L('The Last Guardian', '最后的守护者'), url: 'https://warcraft.wiki.gg/wiki/The_Last_Guardian_(History_of_Warcraft)', note: L('Classic in-game history of Sargeras’s influence on Medivh.', '经典旧世游戏内史料，记述萨格拉斯对麦迪文的影响。') },
     'dw-staff': { title: L('Atiesh, Greatstaff of the Guardian', '埃提耶什，守护者的传说之杖'), url: 'https://www.wowhead.com/classic/item=22589/atiesh-greatstaff-of-the-guardian', note: L('The restored staff and its portal to Karazhan.', '修复后的法杖与通往卡拉赞的传送门。') },
@@ -1652,7 +1656,6 @@
      `links` names related chains; cast IDs link the same person across chains, and `chapter` is where
      each person first appears, so the cast never names someone from a chapter still hidden. */
   const quote = (text, by) => ({ quote: text, by });
-  const untold = { hook: null, chapters: [], meaning: null, cast: [], links: [], sourceIds: [] };
   const chains = {
     'missing-diplomat': {
       hook: L('A Stormwind envoy to Lady Jaina Proudmoore never reached Theramore, and the Bishop wants it kept quiet.',
@@ -1664,15 +1667,27 @@
           text: [
             L('It began with a quiet word from a man named Thomas: Bishop DeLavey needed someone who could keep a secret. In Stormwind Keep the Bishop explained why. A diplomat sent to Theramore to meet Lady Jaina Proudmoore had never arrived. He suspected the Defias, and he did not want anyone to learn the kingdom had lost its envoy.',
               '一切始于一个叫托马斯的人悄悄递来的话：德拉维主教需要一个守得住秘密的人。在暴风要塞里，主教说明了原委。一位派往塞拉摩面见吉安娜·普罗德摩尔的使节始终没有抵达。他怀疑是迪菲亚兄弟会干的，也不想让任何人知道王国弄丢了自己的使节。'),
-            L('He sent you to Jorgen, who agreed to help only reluctantly, and Jorgen’s sealed note sent you on to an unlikely contact: Elling Trias, who sells cheese in the Trade District.',
-              '他让你去找乔贞。乔贞勉强答应帮忙，又用一封密封的便笺把你引向一个意想不到的联络人：在贸易区卖奶酪的埃林·提亚斯。')
+            quote(L('That diplomat never arrived. I believe the Defias are involved in this plot, but I’m not sure how.', '那位使节始终没有抵达。我相信迪菲亚与这场阴谋有关，但还不清楚他们是怎么做的。'),
+              L('Bishop DeLavey', '德拉维主教')),
+            L('Jorgen was fishing in the Valley of Heroes and did not want to be disturbed. He read the Bishop’s note through squinted eyes and agreed to help, because he was obligated and not because he wanted to.',
+              '乔贞正在英雄谷钓鱼，不想被人打扰。他眯着眼读完主教的便笺，答应帮忙：不是因为他愿意，而是因为他欠着这份人情。'),
+            quote(L('Let’s keep this our little secret, and don’t go blabbin’ at any taverns about anything you find out.', '这事就当是咱俩的小秘密，不管查到什么，都别跑到酒馆里去乱嚷嚷。'),
+              L('Jorgen', '乔贞')),
+            L('His own note went to an unlikely contact: Elling Trias, who sells cheese in the Trade District. Trias offered you cheddar. Then he opened the letter, looked up, and asked why you seemed so tense.',
+              '他又写了一张便笺，要你交给一个意想不到的联络人：在贸易区卖奶酪的埃林·提亚斯。提亚斯先是请你尝尝他的奶酪，拆开信后却抬起头来，问你怎么看上去这么紧张。')
           ] },
         { title: L('The Docket at Addle’s Stead', '艾德尔农场的记事本'), stepIds: [1243, 1244, 1245],
           recap: L('You found a Defias docket at Addle’s Stead that named the plot’s “Fist”.',
             '你在艾德尔农场找到一本迪菲亚记事本，上面提到了阴谋中的“拳头”。'),
           text: [
-            L('Trias’s lead pointed south. Watcher Backus, on Darkshire’s north road, read the note and asked what Trias needed. The answer lay west, at Addle’s Stead, where you found a Defias docket. It looked official. The Brotherhood keeps careful records.',
-              '提亚斯的线索指向南方。夜色镇北路上的守夜人巴库斯读过便笺，问提亚斯需要什么。答案在西边的艾德尔农场，你在那里找到了一本迪菲亚记事本。它看起来像是正式文件。兄弟会的记录一向一丝不苟。'),
+            L('The letter made Trias curse Jorgen’s name. Then he took the job. He would work his contacts, and you would do the walking.',
+              '读完信，提亚斯先把乔贞骂了一通，然后接下了这桩差事。他负责动用自己的人脉，跑腿的事归你。'),
+            L('Trias’s lead pointed south. Watcher Backus, on Darkshire’s north road, warned you off the woods until he heard who had sent you. Then he remembered something odd: a couple of weeks ago, Defias agents had gathered to the west, at Addle’s Stead. You searched the farm and came back with a Defias docket that looked very official.',
+              '提亚斯的线索指向南方。夜色镇北路上的守夜人巴库斯先是劝你别在林子里乱走，听说是谁派你来的，才换了口气。他想起一件怪事：几周前，迪菲亚的人曾在西边的艾德尔农场聚集。你在那里找到了一本迪菲亚记事本。它看起来非常正式。'),
+            L('Backus wondered whether it was a fake left to mislead you. A closer look frightened him: it was far too elaborate for that, and he should not have been reading it at all.',
+              '巴库斯起初怀疑这是故意留下来误导你的假货。再仔细一看，他害怕了：假货不会做得这么复杂，而他根本就不该看到这些东西。'),
+            quote(L('Don’t tell anyone I helped you. If my superiors found out I knew about any of this and didn’t share it with them they’d probably hang me.', '别告诉任何人我帮过你。要是上头发现我知道这些却没有上报，他们多半会吊死我。'),
+              L('Watcher Backus', '守夜人巴库斯')),
             L('Back in Stormwind, Trias read it closely. The kidnapping had been planned, and one name stood out: Fist.',
               '回到暴风城，提亚斯仔细读了一遍。这起绑架是预谋好的，其中一个名字格外显眼：“拳头”。')
           ] },
@@ -1680,10 +1695,16 @@
           recap: L('You beat the truth out of Dashel Stonefist. The trail now leads to a man called Slim in Menethil.',
             '你打得达舍尔·石拳说了实话。线索如今指向米奈希尔港一个叫“干柴”的人。'),
           text: [
-            L('The man called Fist was Dashel Stonefist, a brawler in Old Town. He would not discuss his affairs, so the conversation became a fight. Beaten, he finally talked.',
-              '“拳头”就是旧城区的打手达舍尔·石拳。他不肯谈自己的事，于是谈话变成了一场架。被打服之后，他终于开了口。'),
-            L('It was not enough. Trias learned the plan Dashel served had already failed, and the Defias had a backup: an inside man called Slim, working out of Menethil Harbor.',
-              '但这还不够。提亚斯得知，达舍尔参与的计划早已失败，而迪菲亚还有后手：一个叫“干柴”的内应，在米奈希尔港活动。')
+            L('Trias had it at last: Dashel Stonefist, a brawler in Old Town, called Fist in some circles. He would not give anything up willingly, Trias warned.',
+              '提亚斯终于想起来了：旧城区的打手达舍尔·石拳，有些圈子里的人叫他“拳头”。提亚斯提醒你，他绝不会乖乖开口。'),
+            quote(L('You come into me alley and ask questions about me personal business?', '你跑到我的巷子里来，打听我的私事？'),
+              L('Dashel Stonefist', '达舍尔·石拳')),
+            L('Dashel introduced you to his friends, and the conversation became a fight. When it was over he was suddenly eager to be liked.',
+              '达舍尔把他的“朋友们”介绍给你，谈话变成了一场架。打完之后，他忽然变得非常想讨你喜欢。'),
+            quote(L('We’re friends, right? No hard feelings?', '咱们是朋友，对吧？别往心里去啊？'),
+              L('Dashel Stonefist, after the fight', '达舍尔·石拳，挨打之后')),
+            L('He had been part of the first plan, he said, and it had failed. For the second, the Defias had a man on the inside: Slim, out of Menethil Harbor. Trias checked the docket. It spoke of the same backup plan, but it never named the diplomat.',
+              '他说自己只参与了第一个计划，而那个计划失败了。至于第二个计划，迪菲亚安排了一个内应：米奈希尔港来的“干柴”。提亚斯对照了那本记事本，里面确实提到了这个后备计划，却始终没有写明那位使节是谁。')
           ] },
         { title: L('Slim', '干柴'), stepIds: [1248, 1249, 1250],
           recap: L('You caught Slim in Menethil’s tavern and learned the truth: the missing diplomat was the King of Stormwind.',
@@ -1756,8 +1777,12 @@
           text: [
             L('Warden Thelwater did not trust you. Thredd had turned his prison into a riot, and only Thredd’s head would end it. You went into the cells and brought it back.',
               '典狱官塞尔沃特并不信任你。斯瑞德把他的监狱变成了暴动现场，只有斯瑞德的人头才能平息这一切。你走进牢房，把它带了回来。'),
-            L('That earned you one more secret: for months a quiet visitor had come to see Thredd. He gave his name as Maelik.',
-              '这为你换来了另一个秘密：几个月来，一直有个沉默的访客来探望斯瑞德。他自称梅里克。')
+            quote(L('And if it turns out you’re on his side, and don’t come out… when we find you, you’ll die along with the rest of the maggots.', '要是结果证明你跟他是一伙的，没有出来……等我们找到你，你就和其他那些蛆虫一起死。'),
+              L('Warden Thelwater', '典狱官塞尔沃特')),
+            L('Half an hour later you walked out. Thelwater had hardly expected it, and he admitted he had misjudged you.',
+              '半个小时后，你走了出来。塞尔沃特几乎没指望过这一幕，他承认自己看错了你。'),
+            L('That earned you one more secret. For years nobody had visited Thredd, as if the Brotherhood had forgotten him. Then, a few months ago, a quiet man began to come once or twice a week. His papers were in order. They called him Maelik.',
+              '这为你换来了另一个秘密。多年来从没有人探望过斯瑞德，兄弟会仿佛已经把他忘了。几个月前，一个沉默寡言的男人却开始每周来上一两次。他的证件毫无问题，上面写的名字是梅里克。')
           ] },
         { title: L('Maelik', '梅里克'), stepIds: [393, 350],
           recap: L('SI:7 put a name to the visitor: Marzon, an assassin working for Lord Gregor Lescovar.',
@@ -1765,8 +1790,14 @@
           text: [
             L('Alexston did not know the name, but SI:7 might. Master Mathias Shaw did. Maelik was an alias of Marzon the Silent Blade, an assassin who now worked for Lord Gregor Lescovar of the House of Nobles.',
               '阿历克斯顿没听过这个名字，但军情七处也许知道。马迪亚斯·肖尔大师果然知道：梅里克是沉默之刃马尔松的化名，这个刺客如今为贵族院的葛瑞格·莱斯科瓦公爵效力。'),
-            L('With VanCleef and Thredd dead, no witness was left to convict a lord. So Shaw sent you to a man he did not like: Elling Trias, the cheesemonger.',
-              '范克里夫和斯瑞德都已死去，再没有证人能让一位公爵定罪。于是肖尔把你派去找一个他并不喜欢的人：奶酪商埃林·提亚斯。')
+            quote(L('Assassins wear many names and many masks, discarding them as they lose their usefulness.', '刺客有许多名字、许多面具，用不上了，就随手丢掉。'),
+              L('Master Mathias Shaw', '马迪亚斯·肖尔大师')),
+            L('With VanCleef and Thredd dead, no witness was left to convict a lord, and a noble with Lescovar’s connections stood above the law anyway. Shaw knew one man who could help, and he loathed to ask him: Elling Trias, the cheesemonger.',
+              '范克里夫和斯瑞德都已死去，再没有证人能让一位公爵定罪；何况以莱斯科瓦的人脉，法律本来就奈何不了他。肖尔认识一个能帮上忙的人，却极不情愿开这个口：奶酪商埃林·提亚斯。'),
+            L('Trias could not believe Shaw had the nerve to want his help again. Then he heard the words Defias Brotherhood.',
+              '提亚斯简直不敢相信，肖尔居然还有脸再来找他帮忙。接着，他听到了“迪菲亚兄弟会”这几个字。'),
+            quote(L('Next you’re going to tell me that Deathwing is still alive and attacking the city.', '接下来你是不是要告诉我，死亡之翼还活着，正在攻打这座城市？'),
+              L('Elling Trias', '埃林·提亚斯'))
           ] },
         { title: L('The Garden', '花园'), stepIds: [2745, 2746, 434],
           recap: L('You overheard Lescovar and Marzon in the Keep’s garden, and killed them both.',
@@ -1783,10 +1814,14 @@
           recap: L('You delivered the report on the Defias to the throne, and Lady Prestor received it.',
             '你把关于迪菲亚兄弟会的报告送到王座前，由普瑞斯托女伯爵收下。'),
           text: [
-            L('“Your justice was swift,” Shaw told you, and asked you never to speak of Trias. Alexston had heard Lescovar was found dead. He thanked you for stopping VanCleef’s revenge and wrote a report on the Defias Brotherhood for the king.',
-              '“你的正义来得真快。”肖尔对你说，并叮嘱你永远别提起提亚斯。阿历克斯顿听说莱斯科瓦被发现死了。他感谢你阻止了范克里夫的复仇，并为国王写了一份关于迪菲亚兄弟会的报告。'),
+            quote(L('Your justice was swift. I pray to the Light that I never become your quarry!', '你的正义来得真快。圣光在上，但愿我永远不会成为你的猎物！'),
+              L('Master Mathias Shaw', '马迪亚斯·肖尔大师')),
+            L('Shaw laughed, clapped you on the shoulder, and gave you some advice. Tell the nobles everything, except that it was your hand that slew Lescovar, and never speak of Trias at all. Alexston had already heard Lescovar was found dead. He thanked you for stopping VanCleef’s revenge and wrote a report on the Defias Brotherhood for the king.',
+              '肖尔大笑着拍了拍你的肩膀，给了你一个忠告：对贵族们什么都可以说，只是别说莱斯科瓦死在你手上；至于提亚斯，永远别提起他。阿历克斯顿已经听说莱斯科瓦被发现死了。他感谢你阻止了范克里夫的复仇，并为国王写了一份关于迪菲亚兄弟会的报告。'),
             L('But King Varian was “away on a diplomatic mission,” so the report went to the royal councilor beside the throne, Lady Katrana Prestor. She said you were to be commended, and gave you the Seal of Wrynn.',
-              '然而瓦里安国王“正在外执行外交任务”，于是报告交到了王座旁的皇家顾问卡特拉娜·普瑞斯托女伯爵手中。她说你理应受到嘉奖，并授予你乌瑞恩之印。')
+              '然而瓦里安国王“正在外执行外交任务”，于是报告交到了王座旁的皇家顾问卡特拉娜·普瑞斯托女伯爵手中。她说你理应受到嘉奖，并授予你乌瑞恩之印。'),
+            quote(L('If VanCleef had been successful in his machinations, he would no doubt have done considerable harm to the kingdom.', '倘若范克里夫的阴谋得逞，无疑会给王国造成相当大的危害。'),
+              L('Lady Katrana Prestor', '卡特拉娜·普瑞斯托女伯爵'))
           ] }
       ],
       meaning: {
@@ -1809,7 +1844,73 @@
       links: ['missing-diplomat', 'onyxia-alliance'],
       sourceIds: ['ul-chain', 'ul-onyxia']
     },
-    'on-guard-in-stonetalon': untold,
+    'on-guard-in-stonetalon': {
+      hook: L('A night elf and a gnome are trying to save a forest together. One of them believes in magic, and in explosives.', '一位暗夜精灵和一个侏儒正合力拯救一片森林。其中一位相信魔法，还相信炸药。'),
+      chapters: [
+        {
+          title: L('An Unlikely Pair', '不太般配的搭档'),
+          stepIds: [1070, 1085, 1071],
+          recap: L('You found Kaela Shadowspear alive in Stonetalon, working beside a gnome with a duty and a plan.', '你在石爪山找到了平安无事的凯拉·影矛。与她并肩作战的，是一个满怀使命感又有计划的侏儒。'),
+          text: [
+            L('In Astranaar, Sentinel Thenysil was worried about a friend. Kaela Shadowspear had gone to the Stonetalon Mountains to see what the Venture Company was doing there, and no word had come back. Worse, the Alliance had sent a gnome mage along. To Thenysil, that was a sign of trouble for sure.', '在阿斯特兰纳，哨兵塞恩希尔正为一位朋友担心。凯拉·影矛去石爪山调查风险投资公司的动向，至今杳无音信。更糟的是，联盟还派了个侏儒法师与她同行。在塞恩希尔看来，这绝对不是好兆头。'),
+            L('Kaela was alive, and homesick at the mention of her friend. Things must be grave, she admitted, for a night elf and a gnome to work together. But she asked you not to judge Gaxim too quickly.', '凯拉还活着，一听你提起朋友，便想起了家。她承认，暗夜精灵居然会和侏儒共事，可见局势有多严峻。但她请你不要急着对加克希姆下结论。'),
+            L('Gaxim Rustfizzle thought the night elves were wrong to give up magic, and that a blend of magic, mixtures and machines could save their woods. He meant to prove it, if somebody would keep the goblins off him long enough to think.', '加克希姆·尘链认为，暗夜精灵不该放弃魔法，只要把魔法、药剂和机械结合起来，就能拯救他们的森林。他决心证明这一点，只要有人能替他挡住地精，让他好好想一想。'),
+            quote(L('It’s my goal... nay, my DUTY!', '这是我的目标……不，是我的职责！'), L('Gaxim Rustfizzle', '加克希姆·尘链'))
+          ]
+        },
+        {
+          title: L('Wagons of Dynamite', '成车的炸药'),
+          stepIds: [1072, 1075, 1073, 1076, 1074, 1077],
+          recap: L('You collected a terrible explosive from Ironforge and a messaging spell from Stormwind so that Gaxim could build a remote detonator.', '你从铁炉堡弄来可怕的炸药，又从暴风城求来一道传讯法术，好让加克希姆造出遥控引爆器。'),
+          text: [
+            L('The plan was explosives. Or rather, he said, explosives were part of the plan. He needed Nitromirglyceronium, NG-5 for short, and a spell to set it off from far away. He mentioned in passing that this mission could be your last.', '他的计划就是炸药。准确地说，炸药是计划的一部分。他需要“硝化米格甘油”，简称NG-5，还需要一道能从远处引爆它的法术。他顺口提了一句：这次任务可能是你的最后一次。'),
+            L('In Ironforge, Lomac Gearstrip demanded to know how he could be sure Gaxim had sent you. When he heard what the stuff was for, he laughed out loud.', '在铁炉堡，洛玛克·链带质问你，怎么证明你真是加克希姆派来的。听说炸药的用途后，他放声大笑。'),
+            quote(L('I’ll give you the stuff just to see you or them explode into itty bitty pieces.', '就为了看你或者他们炸成碎片，这东西我也给了。'), L('Lomac Gearstrip', '洛玛克·链带')),
+            L('Collin Mauren, in Stormwind’s mage quarter, was calmer. A messaging spell ought to do it, once you had fetched him the dust of a Westfall dust devil. He sent the scroll with his regards, and wished to hear how the adventure turned out.', '暴风城法师区的科林·马伦就沉着多了。他认为一道传讯法术应该管用，只要你从西部荒野的尘魔身上取些尘土来。他把卷轴连同问候一起交给你，还说很想知道这场冒险的结局。'),
+            L('Gaxim was overjoyed. Then he explained what the NG-5 was going to ignite: dynamite. Wagons of it.', '加克希姆欣喜若狂。随后他解释说，NG-5是用来引爆炸药的。成车的炸药。')
+          ]
+        },
+        {
+          title: L('Covert Ops', '隐秘行动'),
+          stepIds: [1079, 1080, 1091],
+          recap: L('The bangs were only the distraction. While the goblins stared, you walked off with the Venture Company’s plans and letters.', '爆炸不过是声东击西。趁地精们看傻了眼，你带走了风险投资公司的工程图纸和信件。'),
+          text: [
+            L('There were two operations, Alpha and Beta, and pages of instructions on where to put things. Gaxim was firm about one point. Success did not depend on how much you blew up.', '行动有两次，代号A和B，还附了好几页说明，告诉你东西该放在哪儿。有一点加克希姆讲得很坚决：成败不在于你炸掉了多少东西。'),
+            L('In the lumber mill south of Cragpool Lake, wagons went up and you took the engineering plans. Then you did it again for the company’s letters.', '在峭壁湖南边的伐木场，成车的炸药轰然爆炸，你趁乱拿走了工程图纸。然后，你故技重施，又拿到了公司的信件。'),
+            quote(L('With your skill and my creations, we’re unstoppable.', '有你的本事和我的发明，我们所向无敌。'), L('Gaxim Rustfizzle', '加克希姆·尘链')),
+            L('You were to take the letters to Kaela, and to be sure to tell her that they could not have done it without a little bit of magic.', '他让你把信件带给凯拉，还特意嘱咐你一定要告诉她：没有那么一点点魔法，他们可办不到。')
+          ]
+        },
+        {
+          title: L('The Charred Vale', '焦炭谷'),
+          stepIds: [1083, 1084, 1082, 1081],
+          recap: L('You saw what the company had done to the Charred Vale, brought Thenysil news of her friend, and were thanked by Tyrande herself.', '你目睹了公司在焦炭谷造成的破坏，把好友的消息带给塞恩希尔，还得到了泰兰德的亲自致谢。'),
+          text: [
+            L('Some damage could not be stolen back. In the Charred Vale, the forest had driven the company out, and the company had set it alight as it fled. Burning spirits had come loose among the ashes.', '有些损失是夺不回来的。在焦炭谷，森林把公司赶了出去，公司却在撤离时放了一把火。燃烧的元素之灵从灰烬里钻了出来。'),
+            quote(L('The first time I saw the Charred Vale I almost wept.', '第一次见到焦炭谷时，我差点哭了。'), L('Kaela Shadowspear', '凯拉·影矛')),
+            L('The treants who had defended it were corrupted too, and the shrapnel in their wounds might show why. Kaela wanted it for Gaxim to study. He would find some use for it, she was sure. By now, that was almost affection.', '曾守护山谷的树人也已堕落，它们伤口里的弹片也许能说明原因。凯拉想把弹片交给加克希姆研究。她说，反正他总能派上用场。到了这时，这话已经近乎亲昵了。'),
+            L('In Astranaar, Thenysil was glad that Kaela was well, “and even Gaxim.” She sent you to Darnassus, where Tyrande Whisperwind already knew your name.', '在阿斯特兰纳，塞恩希尔很高兴凯拉一切安好，“甚至还有加克希姆”。她让你前往达纳苏斯，而泰兰德·语风已经听说过你的名字。')
+          ]
+        }
+      ],
+      meaning: {
+        title: L('Swearing Off Magic', '戒除魔法'),
+        text: [
+          L('Gaxim says the night elves were wrong to swear off magic, and he says it to people with ten thousand years of reasons. Their Highborne ancestors’ magic brought the Burning Legion to Azeroth and broke the world.', '加克希姆说，暗夜精灵不该戒除魔法。可听他说这话的人，有着一万年的理由。他们的先祖上层精灵曾因滥用魔法，把燃烧军团引来艾泽拉斯，世界也因此破碎。'),
+          L('He never wins the argument, and nobody asks him to. What changes is smaller. A Sentinel who took a gnome mage for a bad omen ends up glad that he is doing well.', '他始终没有赢下这场争论，也没有人要他赢。改变的只是一件小事：曾把侏儒法师视为凶兆的哨兵，最后很高兴听到他一切都好。')
+        ]
+      },
+      cast: [
+        { id: 'tara-thenysil', chapter: 1, name: L('Sentinel Thenysil', '哨兵塞恩希尔'), role: L('A Sentinel in Astranaar, worried about her friend.', '驻守阿斯特兰纳的哨兵，牵挂着朋友。') },
+        { id: 'kaela-shadowspear', chapter: 1, name: L('Kaela Shadowspear', '凯拉·影矛'), role: L('The night elf sent to watch the Venture Company.', '奉命监视风险投资公司的暗夜精灵。') },
+        { id: 'gaxim-rustfizzle', chapter: 1, name: L('Gaxim Rustfizzle', '加克希姆·尘链'), role: L('A gnome mage who means to save a forest with explosives.', '打算用炸药拯救森林的侏儒法师。') },
+        { id: 'lomac-gearstrip', chapter: 2, name: L('Lomac Gearstrip', '洛玛克·链带'), role: L('The only person who can make NG-5.', '唯一会制造NG-5的人。') },
+        { id: 'collin-mauren', chapter: 2, name: L('Collin Mauren', '科林·马伦'), role: L('A Stormwind mage with the right spell.', '掌握合适法术的暴风城法师。') },
+        { id: 'tyrande-whisperwind', chapter: 4, name: L('Tyrande Whisperwind', '泰兰德·语风'), role: L('High priestess of the night elves.', '暗夜精灵的高阶女祭司。') }
+      ],
+      links: ['howling-vale'],
+      sourceIds: ['story-stonetalon']
+    },
     'welcome-to-the-jungle': {
       hook: L('A famous hunter’s camp in Stranglethorn takes you in, tests you on its tigers, panthers and raptors, and saves the best prey for last.',
         '荆棘谷里一位著名猎人的营地接纳了你，用猛虎、黑豹和迅猛龙考验你，并把最好的猎物留到了最后。'),
@@ -1828,22 +1929,42 @@
           recap: L('You hunted your way up through Stranglethorn’s cats and raptors, and pieced Hemet’s book back together.',
             '你在荆棘谷的猛兽与迅猛龙中一路猎杀，也把赫米特的书一页页拼了回来。'),
           text: [
-            L('Each trainer sent you after bigger and older beasts. Along the way you gathered the book’s pages from all over the jungle. Its chapters told the camp’s own stories: Ajeck’s arrow saving Barnil from a crocolisk, and a great white tiger scattering a pack of raptors.',
-              '每位导师都派你去对付更大、更老的猛兽。一路上，你在丛林各处收集回了书页。书里讲的正是营地自己的故事：艾耶克一箭从鳄鱼口中救下巴尼尔，还有一只巨大的白虎冲散了一群迅猛龙。')
+            L('Each teacher sent you after bigger and older beasts. Ajeck, whose father had taught her to hunt tigers when she was a girl, praised you a little more each time. Hemet had no patience for anyone who lingered at the fire.',
+              '每位导师都派你去对付更大、更老的猛兽。艾耶克还是个小姑娘时，父亲就教她猎虎；她对你的称赞一次比一次多。赫米特则受不了任何在篝火旁磨蹭的人。'),
+            quote(L('A true hunter sets his focus on his prey. You, my friend, seem more concerned with chit-chatting around the campfire.', '真正的猎人眼里只有猎物。而你，我的朋友，好像更关心在篝火边闲聊。'),
+              L('Hemet Nesingwary', '赫米特·奈辛瓦里')),
+            L('All the while you were rescuing his book behind his back, page by page, out of the jungle. Its chapters told the camp’s own stories: Ajeck’s arrow saving Barnil from a crocolisk, and a great white tiger scattering a pack of raptors.',
+              '与此同时，你一直瞒着他，从丛林里一页一页地抢救他的书。书里讲的正是营地自己的故事：艾耶克一箭从鳄鱼口中救下巴尼尔，还有一只巨大的白虎冲散了一群迅猛龙。'),
+            L('Barnil knew every chapter. He was proud to be mentioned in the first. The third was his favorite, the one where Ajeck and Sir Erlgadin make their first kill with a dwarven rifle, and it ended on a cliffhanger.',
+              '每一章巴尼尔都烂熟于心。第一章提到了他，让他很是得意。他最喜欢的是第三章，艾耶克和埃尔加丁爵士在那一章里第一次用矮人火枪打到了猎物，结尾还留了个悬念。'),
+            quote(L('I could just kick myself for letting the pages blow away!', '让书页被风吹跑，我真想踹自己一脚！'),
+              L('Barnil Stonepot', '巴尼尔·石罐'))
           ] },
         { title: L('Legends of the Jungle', '丛林的传说'), stepIds: [188, 193, 197],
           recap: L('You brought back the trophies no other hunter could: Sin’Dall, Bhag’thera and Tethis.',
             '你带回了其他猎人从未得手的战利品：辛达尔、巴尔瑟拉和泰希斯。'),
           text: [
             L('The last trial of each master was a beast with a name. Sin’Dall, the tigress north of Grom’gol, had killed many of the expedition’s hunters. Bhag’thera, the panther, had always escaped them. Tethis, the wily raptor, had been named by Ajeck. No other hunter had brought any of them down.',
-              '每位导师的最后一道考验，都是一只有名字的野兽。格罗姆高以北的母虎辛达尔杀死过远征队的许多猎人；黑豹巴尔瑟拉总能从他们手下逃脱；狡猾的迅猛龙泰希斯是艾耶克起的名字。在你之前，没有哪个猎人拿下过它们。')
+              '每位导师的最后一道考验，都是一只有名字的野兽。格罗姆高以北的母虎辛达尔杀死过远征队的许多猎人；黑豹巴尔瑟拉总能从他们手下逃脱；狡猾的迅猛龙泰希斯是艾耶克起的名字。在你之前，没有哪个猎人拿下过它们。'),
+            quote(L('Let me tell you about a ferocious raptor that even I have failed to kill.', '让我给你讲讲一头凶猛的迅猛龙，连我都没能杀死它。'),
+              L('Hemet Nesingwary', '赫米特·奈辛瓦里')),
+            L('You came back three times: with Sin’Dall’s paw, with Bhag’thera’s fang, and with Tethis’s talon. Ajeck named you a master tiger hunter. Hemet tried out a title of his own, the raptor slayer, and liked the ring of it.',
+              '你三次归来，带回了辛达尔的爪子、巴尔瑟拉的獠牙和泰希斯的利爪。艾耶克称你为猎虎大师。赫米特也给你想了个头衔，“迅猛龙杀手”，越念越觉得顺口。'),
+            quote(L('So the great Bhag’thera is dead! Cheers to you.', '这么说，了不起的巴尔瑟拉死了！敬你一杯。'),
+              L('Sir S. J. Erlgadin', '埃尔加丁爵士'))
           ] },
-        { title: L('King Bangalash', '邦加拉什国王'), stepIds: [208],
+        { title: L('King Bangalash', '虎王邦加拉什'), stepIds: [208],
           recap: L('You killed King Bangalash, the white tiger that had beaten Hemet for years, and joined his hunting party.',
-            '你杀死了多年来一再击败赫米特的白虎邦加拉什国王，成为他狩猎队的一员。'),
+            '你杀死了多年来一再击败赫米特的白虎虎王邦加拉什，成为他狩猎队的一员。'),
           text: [
-            L('One prize remained: King Bangalash, the great white tiger that had beaten Hemet many times and the villain of his own book. You brought back its head, and Hemet welcomed you as a comrade of the hunting party.',
-              '只剩最后一件战利品：邦加拉什国王，那只多次击败赫米特的巨大白虎，也是他那本书里的反派。你带回了它的头颅，赫米特欢迎你成为狩猎队的伙伴。')
+            L('Only now did Hemet tell you what had brought him to Stranglethorn. One prize remained: King Bangalash, the great white tiger, and the villain of his own book.',
+              '直到这时，赫米特才告诉你他为何来到荆棘谷。只剩最后一件战利品：巨大的白虎，虎王邦加拉什，也是他那本书里的反派。'),
+            quote(L('That white tiger is the reason I am here. I’ve had my sights on him for quite some time now.', '我来这儿就是为了那只白虎。我盯上它已经有好一阵子了。'),
+              L('Hemet Nesingwary', '赫米特·奈辛瓦里')),
+            L('Bangalash had sent him crawling back to camp many times. You brought back its head. If Hemet minded losing the kill he had waited for, he did not show it. He counted you a comrade of the hunting party, and cheered.',
+              '邦加拉什曾多次让他狼狈地爬回营地。你带回了它的头颅。等了这么久的猎物归了别人，赫米特就算介意，也没有表现出来。他把你当作狩猎队的伙伴，高声欢呼。'),
+            quote(L('Congratulations for succeeding where others have failed. I am honored to count you as a comrade of our great hunting party here.', '恭喜你，做到了别人没能做到的事。能把你算作我们这支伟大狩猎队的伙伴，是我的荣幸。'),
+              L('Hemet Nesingwary', '赫米特·奈辛瓦里'))
           ] }
       ],
       meaning: {
@@ -1864,7 +1985,64 @@
       links: ['unsent-letter'],
       sourceIds: ['jungle-hemet', 'jungle-book']
     },
-    'claws-from-the-deep': untold,
+    'claws-from-the-deep': {
+      hook: L('A silver figurine lost to murlocs turns out to be one of the last memorials of a murdered king.', '一尊被鱼人夺走的银色小雕像，原来是一位遇害国王为数不多的纪念物之一。'),
+      chapters: [
+        {
+          title: L('The Blind Princess', '盲眼公主号'),
+          stepIds: [279, 281, 284, 285, 286],
+          recap: L('You searched the murloc hovels along the Wetlands coast and found the lost statuette of Terenas Menethil in a half-buried barrel.', '你在湿地沿岸的鱼人小屋里四处搜寻，终于在一只半埋的木桶里找到了失落的泰瑞纳斯·米奈希尔雕像。'),
+          text: [
+            L('Murlocs were crawling out of the deep and building villages along the Wetlands shore. Karl Boran paid you to deal with Gobbler, who ambushed merchants on the road and slipped back among his kin.', '鱼人从深海爬上来，在湿地沿岸建起了村落。有个叫高布勒尔的家伙专在路上袭击商人，得手后再溜回同类当中。卡尔·波兰出钱请你去解决它。'),
+            L('Then he told you about a ship. The murlocs had raided the Blind Princess, and though she got away, they dragged much of her cargo into the sea. One piece mattered more than the rest: a statuette of Terenas Menethil.', '随后，他说起了一艘船。鱼人洗劫了盲眼公主号，船虽然逃脱了，大半货物却被拖进了海里。其中有一件比其余的都要紧：一尊泰瑞纳斯·米奈希尔的雕像。'),
+            L('You worked your way up the coast from hovel to hovel. The first crate held red bottles in rotten straw. A sealed barrel held cheese, a little wet but still good. The third was sunk in mud and grass, and in it, packed in clean straw, was a silver figure of a young paladin with long hair, his hammer raised.', '你沿着海岸，挨个小屋搜过去。第一只箱子里是埋在烂稻草中的红瓶子。一只密封的桶里装着奶酪，有点潮，但还能吃。第三只桶陷在泥和草里。桶里垫着干净的稻草，稻草中躺着一尊银像：一位长发的年轻圣骑士，高举着战锤。'),
+            quote(L('It is good to see dependable folk like you, especially in trying times such as these.', '能见到你这样可靠的人真好，尤其是在这样艰难的时候。'), L('Karl Boran', '卡尔·波兰'))
+          ]
+        },
+        {
+          title: L('A Friend of the Family', '家族之友'),
+          stepIds: [98189, 98190, 98191],
+          recap: L('The statuette passed from Menethil to Bolvar to the Cathedral, where Lord Shadowbreaker saw whose face it wore.', '雕像从米奈希尔港送到伯瓦尔手中，又送进了大教堂。沙东布瑞克公爵在那里认出了雕像上的面容。'),
+          text: [
+            L('In Menethil Keep, Captain Stoutfist thanked you for taking it back from those monsters. So little was left of the late king. But the Dragonmaw would give much to loot it, and Menethil was a calm harbor in a sea of enemies, so you were told to skip the chain of command and go straight to Bolvar.', '在米奈希尔要塞，斯托菲队长感谢你把它从那群怪物手里夺了回来。先王留下的东西已经太少了。可龙喉兽人会不惜代价来抢它，而米奈希尔港不过是敌人环伺之中的一处避风港。于是你得到指示：越过层层上级，直接去见伯瓦尔。'),
+            L('Bolvar felt the Light in it before he saw it. Terenas had been good and humble, he said, and had hated memorials. That was why so few outlived Lordaeron. This one belonged in the Cathedral.', '还没看到雕像，伯瓦尔就感觉到了其中的圣光。他说，泰瑞纳斯善良谦逊，又不喜欢别人为他立像，所以洛丹伦陷落后，留存下来的纪念物寥寥无几。这一尊，应当安放在大教堂里。'),
+            L('Lord Grayson Shadowbreaker greeted you briskly. Then he saw what you were holding.', '格雷森·沙东布瑞克公爵起初说话干脆利落。随后，他看见了你手里的东西。'),
+            quote(L('By the Light... it looks just like his boy...', '圣光啊……这简直和他儿子一模一样……'), L('Lord Grayson Shadowbreaker', '格雷森·沙东布瑞克公爵')),
+            L('He needed a moment before he could go on. The statuette was blessed, he said, and still bound to Terenas after everything that monster had done to him. Paladins would guard it.', '过了好一会儿，他才说得下去。他说，这尊雕像受过祝福，即使那个怪物对泰瑞纳斯做了那样的事，它与泰瑞纳斯的联系也没有断。圣骑士会守护它。')
+          ]
+        },
+        {
+          title: L('The Shamed Lieutenant', '蒙羞的中尉'),
+          stepIds: [98219, 536, 559, 560, 561, 562, 563],
+          recap: L('Shadowbreaker sent you to help an old friend’s son in Southshore, and you ended up doing Lieutenant Orinelle’s job so he could go home.', '沙东布瑞克请你去南海镇帮帮故友的儿子。结果，你替奥里涅尔中尉干完了他的活，好让他能调回家。'),
+          text: [
+            L('Shadowbreaker had one more favor to ask. A friend’s son in the city guard had been posted to Southshore. The boy could use the lesson, he thought, but he wanted him to do well.', '沙东布瑞克还有一事相托。他有位朋友的儿子原在城防军服役，被调去了南海镇。他觉得这年轻人该受点教训，但也希望他能争气。'),
+            L('Lieutenant Farren Orinelle was in his cups. He took you for one more of Stormwind’s finest, sent to check on him like last month’s. Southshore smelled of harbor day and night, Marshal Redpath wanted him to fight murlocs, and he could barely get out of his chair. Perhaps you would go in his place?', '法尔林·奥里涅尔中尉正喝着酒。他以为你又是暴风城派来查看他的精英，和上个月那个一样。南海镇从早到晚一股码头味，治安官雷德帕斯要他去打鱼人，可他连椅子都懒得离开。要不，你替他去？'),
+            quote(L('For there could be no greater evil than the ravages of overgrown fish!', '毕竟，还有什么比大号的鱼为祸人间更邪恶的呢！'), L('Lieutenant Farren Orinelle', '法尔林·奥里涅尔中尉')),
+            L('You went. Redpath asked for proof, so you brought back the dripping heads, and Farren would not touch those either. You carried them to the marshal yourself. “Farren’s errand boy, are you?” said Redpath, who was not fooled.', '你去了。雷德帕斯要看证据，你又带回了滴着水的鱼人脑袋，法尔林连碰都不肯碰，只好由你亲自送去。“你就是法尔林的跑腿吧？”雷德帕斯说。他心里明白得很。'),
+            L('Then came the naga, and Farren saw his way out. Stormwind was worried about them, and whoever stopped them might be promoted, or at least reassigned. The trouble was that he could break up a barroom brawl but not fight a naga. He admitted it, and he asked for your help.', '接着，纳迦来了，法尔林看到了脱身的机会。暴风城正为纳迦发愁，谁能遏制它们，谁就可能升职，至少也能调走。问题是，他能劝开酒馆里的斗殴，却打不过纳迦。这一次，他老实承认了，并请你帮忙。'),
+            L('So the report of his victory went to his old mentor, Major Samuelson, in your hands. The major was pleased with his attentive pupil. He would take it into account next month.', '于是，这份记载他战功的报告，由你亲手交给了他从前的导师萨缪尔森少校。少校对这位用功的学生十分满意，说下个月安排人事时会考虑的。')
+          ]
+        }
+      ],
+      meaning: {
+        title: L('The King’s Boy', '国王的儿子'),
+        text: [
+          L('The figure was called the Menethil Statuette, and everyone who handled it spoke of King Terenas. Only Shadowbreaker said whom it resembled. The king’s boy was Arthas, once a young paladin with a hammer. He is also the monster Shadowbreaker could not bring himself to name: Arthas came home and murdered his father.', '这尊像名为米奈希尔雕像，经手的人说起的都是泰瑞纳斯国王。只有沙东布瑞克说出了它像谁。国王的儿子就是阿尔萨斯，曾经也是一位手持战锤的年轻圣骑士。他也正是沙东布瑞克不愿说出名字的那个怪物：阿尔萨斯回到故乡，杀死了自己的父亲。'),
+          L('The errand that follows is about another son who disappoints his elders. It is a much gentler story.', '随后的差事，讲的是另一个让长辈失望的儿子。那是个温和得多的故事。')
+        ]
+      },
+      cast: [
+        { id: 'karl-boran', chapter: 1, name: L('Karl Boran', '卡尔·波兰'), role: L('Looks after the merchants of Menethil Harbor.', '负责照看米奈希尔港的商人。') },
+        { id: 'captain-stoutfist', chapter: 2, name: L('Captain Stoutfist', '斯托菲队长'), role: L('Was meant to receive the statuette at Menethil Keep.', '原本应在米奈希尔要塞接收雕像的人。') },
+        { id: 'bolvar-fordragon', chapter: 2, name: L('Highlord Bolvar Fordragon', '伯瓦尔·弗塔根公爵'), role: L('Stormwind’s regent, who feels the Light in the statuette.', '暴风城摄政，感受到了雕像中的圣光。') },
+        { id: 'grayson-shadowbreaker', chapter: 2, name: L('Lord Grayson Shadowbreaker', '格雷森·沙东布瑞克公爵'), role: L('A paladin of the Cathedral who recognizes the face.', '大教堂的圣骑士，认出了那张脸。') },
+        { id: 'farren-orinelle', chapter: 3, name: L('Lieutenant Farren Orinelle', '法尔林·奥里涅尔中尉'), role: L('A city guardsman who wants very much to go home.', '一心想调回家的城防军官。') },
+        { id: 'marshal-redpath', chapter: 3, name: L('Marshal Redpath', '治安官雷德帕斯'), role: L('Farren’s commander in Southshore, and not easily fooled.', '法尔林在南海镇的上司，不好糊弄。') }
+      ],
+      links: ['dun-modr'],
+      sourceIds: ['story-statuette', 'story-shadowbreaker']
+    },
     'howling-vale': {
       hook: L('Wolf-men howl at the edge of Ashenvale, and the Sentinel sent to stop them vanished.',
         '灰谷边缘传来狼人的嚎叫，而派去阻止它们的哨兵却失踪了。'),
@@ -1873,32 +2051,57 @@
           recap: L('You read the Tome of Mel’Thandris in the Howling Vale and learned the name of a relic: the Scythe of Elune.',
             '你在狼嚎谷读了梅尔萨迪斯之书，得知了一件圣物的名字：月神镰刀。'),
           text: [
-            L('Wolf-men had appeared near Ashenvale’s border with Felwood, and their howls gave the vale its name. Sentinel Melyria Frostshadow sent you to the Tome of Mel’Thandris in the vale’s shrine. It was no ordinary book: it showed you events, and one name in them bore further investigation, the Scythe of Elune.',
-              '灰谷与费伍德森林交界处出现了狼人，它们的嚎叫让这座山谷得了名。哨兵梅丽瑞亚·霜影让你去山谷神殿里查阅梅尔萨迪斯之书。那不是一本普通的书：它向你展示了往事，其中有一个名字值得深究：月神镰刀。')
+            L('The Sentinels had put great effort into driving the demons out of Felwood, with little to show for it. Now something else had come. Wolf-men had overrun the ruined shrine of Mel’Thandris near the border, and their chilling calls gave the place a name: the Howling Vale.',
+              '哨兵们投入大量心力，想把恶魔赶出费伍德森林，却收效甚微。如今又来了别的东西。狼人占据了边界附近梅尔萨迪斯的神殿废墟，那令人胆寒的嚎叫给这里带来了一个名字：狼嚎谷。'),
+            L('Sentinel Melyria Frostshadow thought the shrine’s old tome might explain why they had come.',
+              '哨兵梅丽瑞亚·霜影认为，神殿里那本古老的典籍也许能解释它们为何而来。'),
+            quote(L('It is not a book in the traditional sense. It is hard for me to explain. If you go to the shrine, you will understand.', '它不是通常意义上的书。我很难解释清楚。你去了神殿，就会明白的。'),
+              L('Sentinel Melyria Frostshadow', '哨兵梅丽瑞亚·霜影')),
+            L('You went, and understood. The tome did not tell you what had happened. It showed you: a priestess named Velinde Starsong, receiving a thing called the Scythe of Elune.',
+              '你去了，也明白了。那本典籍并不讲述往事，而是让你亲眼看见：一位名叫维琳德·星歌的女祭司，接过了一件名为月神镰刀的东西。')
           ] },
         { title: L('Velinde’s Trail', '维琳德的足迹'), stepIds: [1037, 1038, 1039, 1040, 1041],
           recap: L('You followed the vanished Sentinel Velinde Starsong from Darnassus by ship and caravan to Darkshire.',
             '你追随失踪的哨兵维琳德·星歌的足迹，从达纳苏斯乘船、随商队一路来到夜色镇。'),
           text: [
-            L('Melyria’s predecessor, Velinde Starsong, had vanished. In Darnassus, Thyn’tel Bladeweaver was evasive until you brought him Velinde’s journal from her chest, and then he admitted her disappearance was more troubling than it seemed.',
-              '梅丽瑞亚的前任维琳德·星歌失踪了。在达纳苏斯，塞恩提尔·刃纹起初闪烁其词，直到你从她的箱子里取来维琳德的日记，他才承认她的失踪远比看上去严重。'),
-            L('The trail crossed the sea. Ratchet’s wharfmaster found her booked to Booty Bay. There a caravaneer remembered she had travelled north with his caravan and split off toward Darkshire.',
-              '线索延伸到了海的另一边。棘齿城的码头管理员查到她订了去藏宝海湾的船票。在那里，一位商队领队记得她随商队北上，在途中转向了夜色镇。')
+            L('Velinde had been Melyria’s predecessor in Ashenvale. She had seemed to have Felwood under control, then little by little her efforts faltered, and one day she was gone. In Darnassus, the Sentinel commander Thyn’tel Bladeweaver would say no more than that until you spoke of the tome.',
+              '维琳德是梅丽瑞亚在灰谷的前任。起初她似乎控制住了费伍德的局势，后来却渐渐力不从心，直到有一天不见了踪影。在达纳苏斯，哨兵指挥官塞恩提尔·刃纹起初也只肯说这么多，直到你提起那本典籍。'),
+            L('Then you were given the key to Velinde’s chest, and her journal. The Sentinels had believed she left for reasons of her own and might return at any time. After the journal, that was harder to believe.',
+              '随后你拿到了维琳德箱子的钥匙，也找到了她的日记。哨兵们一直相信她的离开自有缘由，随时可能回来。读过日记之后，这就很难让人相信了。'),
+            quote(L('Even still, I cannot believe that she has come to a bad end.', '即便如此，我还是无法相信她遭遇了不测。'),
+              L('Thyn’tel Bladeweaver', '塞恩提尔·刃纹')),
+            L('The trail crossed the sea. In Ratchet, the wharfmaster searched his ledgers and found her: passage to Booty Bay, aboard the Black Osprey. She had asked him about roads on the other side, and he had given her the name of a caravan driver.',
+              '线索越过了大海。在棘齿城，码头管理员翻遍账本，找到了她：搭乘黑色鱼鹰号前往藏宝海湾。她曾向他打听大海另一边的陆路，他给了她一个商队车夫的名字。'),
+            quote(L('Turns out I was wrong about you. It just so happens that I remember this Velinde you’re looking for.', '看来我看错你了。碰巧，我还记得你要找的这个维琳德。'),
+              L('Caravaneer Ruzzgot', '旅行者拉兹戈特')),
+            L('It is not every day a night elf priestess rides with a goblin caravan. They had parted on the road north. She was headed for Darkshire.',
+              '暗夜精灵女祭司搭地精的商队，可不是天天都有的事。他们在北上的路上分了手，她要去的是夜色镇。')
           ] },
         { title: L('The Mine South of Darkshire', '夜色镇以南的矿洞'), stepIds: [1042, 1043],
           recap: L('With the Carevins’ help you found where the Scythe was lost: a mine south of Darkshire.',
             '在卡尔文家族的帮助下，你找到了月神镰刀失落的地方：夜色镇以南的一座矿洞。'),
           text: [
-            L('Darkshire had no record of her. But the Carevin family hunted the wolf-men, and Jonathan Carevin, suspicious of anyone asking about worgen, told you where they had first appeared: a mine to the south. In it, a mound of dirt held the trace of the Scythe.',
-              '夜色镇没有她的记录。但卡尔文家族一直在猎杀狼人。乔纳森·卡尔文对打听狼人的人心存戒备，却还是告诉你狼人最早出现的地方：南边的一座矿洞。在那里，一堆泥土中留着月神镰刀的痕迹。'),
-            quote(L('Dark times these are.', '真是黑暗的年月。'), L('Jonathan Carevin', '乔纳森·卡尔文'))
+            L('Darkshire’s clerk had no record of her, and could hardly imagine a night elf priestess taking a room at the inn. But he knew about wolf-men. Just the other day a man named Calor had come into town with a string of their heads.',
+              '夜色镇的书记员没有她的记录，也很难想象一位暗夜精灵女祭司会在旅店里要个房间。但他听说过狼人。就在前几天，一个叫卡洛尔的人提着一串狼人的脑袋进了镇子。'),
+            L('Calor worked with the Carevins, who hunt demons and the undead. Jonathan Carevin, the head of the family, did not like strangers who came asking about worgen.',
+              '卡洛尔与卡尔文家族共事，他们专门猎杀恶魔和亡灵。一家之主乔纳森·卡尔文不喜欢上门打听狼人的陌生人。'),
+            quote(L('I’ll ask no forgiveness for my suspicions, only answers. And answers, I will have.', '我不会为自己的怀疑请求原谅，我只要答案。而答案，我一定会得到。'),
+              L('Jonathan Carevin', '乔纳森·卡尔文')),
+            L('Your story rang true to him, so he told you where the worgen had first been seen. They had come out of nowhere, in a mine to the south. You went down among them, and in it a mound of dirt held the trace of the Scythe.',
+              '他觉得你的话是真的，于是告诉你狼人最早出现的地方。它们凭空冒了出来，就在南边的一座矿洞里。你深入狼人之中，在矿洞里的一堆土中找到了月神镰刀的踪迹。')
           ] },
         { title: L('Answered Questions', '答案'), stepIds: [1044],
           recap: L('You told Thyn’tel what became of Velinde, and that the Scythe of Elune had left the Sentinels’ hands.',
             '你告诉塞恩提尔维琳德的下落，以及月神镰刀已经离开了哨兵的掌控。'),
           text: [
-            L('Back in Darnassus, Thyn’tel heard what you found. This was Velinde’s fate. She had been a close friend of the high priestess, and the Scythe, granted by Elune, was no longer in the Sentinels’ hands.',
-              '回到达纳苏斯，塞恩提尔听完了你的发现。这就是维琳德的结局。她曾是高阶女祭司的挚友，而艾露恩赐下的镰刀，已不在哨兵手中。')
+            L('You told Jonathan what you had found. The worgen in his woods had come with Velinde and what she carried. The Carevins would go on hunting them, but he did not curse her for it.',
+              '你把自己的发现告诉了乔纳森。他这片森林里的狼人，是随着维琳德和她带来的东西一起出现的。卡尔文家族会继续猎杀它们，但他并没有因此咒骂她。'),
+            quote(L('This evil that your friend introduced to our woods will be contained, and I bear her no ill will for her actions.', '你的朋友带进我们森林的这股邪恶会被遏制住，而我并不因她的所作所为怨恨她。'),
+              L('Jonathan Carevin', '乔纳森·卡尔文')),
+            L('Back in Darnassus, Thyn’tel understood that this was Velinde’s fate. The high priestess would have to be told. The two had been good friends.',
+              '回到达纳苏斯，塞恩提尔明白了，这就是维琳德的命运。这个消息还得告诉高阶女祭司，她们曾是要好的朋友。'),
+            quote(L('The Scythe of Elune was surely granted to her as a boon by our goddess, and it is unsettling to me that it has fallen out of her servants’ hands.', '月神镰刀必定是女神赐予她的恩典，如今它却脱离了女神仆人的掌握，这让我不安。'),
+              L('Thyn’tel Bladeweaver', '塞恩提尔·刃纹'))
           ] }
       ],
       meaning: {
@@ -1953,18 +2156,26 @@
           text: [
             L('Morbent Fel was a necromancer, and Sven would not send you after him until you had cut through his skeletons. Then he sent you to Stormwind, which had forsaken Darkshire, to a kind and wise man there: Bishop Farthing.',
               '摩本特·费尔是个死灵法师。在你砍倒他手下的骷髅之前，斯温不肯派你去对付他。随后他让你前往早已抛弃夜色镇的暴风城，去找那里一位善良而睿智的人：主教法席恩。'),
+            quote(L('An evil taint has gained a foothold within the already beleaguered Duskwood. I thank the Light we have a hero such as you to face it.', '一股邪恶的污染已在饱受磨难的暮色森林站稳了脚跟。感谢圣光，让我们有你这样的英雄去面对它。'),
+              L('Bishop Farthing', '主教法席恩')),
             L('Dark enchantments shielded Morbent from physical harm, Farthing said. You would need Lightforge iron, which strikes with holy truth. Some had gone down off the Wetlands coast with the Third Fleet of Kul Tiras, burned by red dragons in the last great war. You found one ingot in the wreck; murlocs had the rest.',
               '法席恩说，黑暗的魔法护着摩本特，使他不受物理伤害。你需要光铸铁，它能以神圣的真理之力打击敌人。有一批光铸铁随库尔提拉斯第三舰队沉没在湿地沿岸，那支舰队在上一场大战中被红龙焚毁。你在残骸里找到一块铁锭，其余的都被鱼人拿走了。'),
             L('Grimand Elmore in Stormwind had not worked such metal in years. He forged the weapon and asked you to come back and tell him how the fight went.',
-              '暴风城的格瑞曼德·艾尔默已经多年没碰过这种金属了。他锻好了武器，还嘱咐你回来讲讲那一战的经过。')
+              '暴风城的格瑞曼德·艾尔默已经多年没碰过这种金属了。他锻好了武器，还嘱咐你回来讲讲那一战的经过。'),
+            quote(L('It will be an honor to craft with it again. And you must return to me later with the story of your battle against the Necromancer.', '能再次用它来锻造，是我的荣幸。日后你一定要回来，给我讲讲你与那个死灵法师的战斗。'),
+              L('Grimand Elmore', '格瑞曼德·艾尔默'))
           ] },
         { title: L('Morbent Fel', '摩本特·费尔'), stepIds: [55],
           recap: L('Sven got his revenge: you broke Morbent Fel’s protections and killed him.',
             '斯温报了仇：你破除了摩本特·费尔的护盾，杀死了他。'),
           text: [
+            L('When you came back to the camp, Sven saw a fire in your eyes that had not been there before. He looked at the weapon and said that Morbent Fel would fall.',
+              '你回到营地时，斯温在你眼中看到了从前没有的火焰。他看了看那件武器，说摩本特·费尔必将倒下。'),
+            quote(L('Slay him, and save us from his wickedness.', '杀了他，把我们从他的邪恶中解救出来。'), L('Sven Yorgen', '斯温·约根')),
             L('At his house on the hill, the weapon stripped Morbent Fel’s protective magic, and you killed him. Sven had his revenge, though the Dark Riders were still at large. What you did, he said, would be part of Duskwood’s legends.',
               '在山丘上的宅子里，那件武器剥去了摩本特·费尔的护身魔法，你杀死了他。斯温报了仇，尽管黑暗骑士仍逍遥在外。他说，你的事迹将成为暮色森林传说的一部分。'),
-            quote(L('Slay him, and save us from his wickedness.', '杀了他，把我们从他的邪恶中解救出来。'), L('Sven Yorgen', '斯温·约根'))
+            quote(L('A small piece of that which I had hoped beyond hope has come to pass. You have done the impossible.', '我几乎不敢奢望的事，总算实现了一小部分。你做到了不可能的事。'),
+              L('Sven Yorgen', '斯温·约根'))
           ] }
       ],
       meaning: {
@@ -2018,8 +2229,14 @@
           recap: L('Abercrombie’s note to the mayor, once translated, told Darkshire your kindness had doomed the town.',
             '亚伯克隆比写给镇长的信被翻译出来后，夜色镇才知道你的好心害了整座小镇。'),
           text: [
-            L('Abercrombie sent you to his old friend, Lord Ello Ebonlocke, with a note. Ello could not read it; the language looked ancient. The historian Sirra Von’Indi could. As she finished, the air grew heavy, as if a black curtain had been drawn over the land.',
-              '亚伯克隆比让你给他的老朋友艾尔罗·埃伯洛克公爵送一封信。艾尔罗读不懂，那文字看起来很古老。历史学家希拉·沃宁迪读得懂。她译完的时候，空气变得沉重，仿佛一块黑幕笼罩了大地。'),
+            L('Abercrombie was in high spirits. He wrote a note to the mayor of Darkshire, an old friend, he said, who would be as happy as he was to learn what you had done for him. He was laughing when you left.',
+              '亚伯克隆比兴致极高。他给夜色镇的镇长写了一封信，说那是他的老朋友，等镇长知道你为他做了些什么，一定会和他一样高兴。你离开时，他还在大笑。'),
+            L('Lord Ello Ebonlocke had never heard of any Abercrombie. He could not read the note either; the language looked ancient. The mayor sent you on to Sirra Von’Indi, who had studied languages and ancient arts. It took some time. As the last words were done, the air grew heavy, as if a black curtain had been drawn over the land.',
+              '艾尔罗·埃伯洛克公爵从没听说过什么亚伯克隆比。信他也读不懂，那文字看起来很古老。镇长让你去找精通语言与古代技艺的希拉·沃宁迪。翻译花了些时间。最后几个字译完时，空气变得沉重，仿佛一块黑幕笼罩了大地。'),
+            quote(L('If what is written on this note is true, then Abercrombie’s done something… unspeakable. I fear a doom already lumbers toward our town…', '如果这封信上写的是真的，那亚伯克隆比做了一件……难以启齿的事。我担心厄运已经在朝我们的小镇步步逼近……'),
+              L('Sirra Von’Indi', '希拉·沃宁迪')),
+            L('You ran the translation back to Ello. He read it, and his face went white. Then he looked at you.',
+              '你带着译文赶回艾尔罗那里。他读完信，脸色煞白，然后看向了你。'),
             quote(L('Although the aid you gave Abercrombie may have been motivated from kindness, your actions have doomed our town.', '你帮助亚伯克隆比也许是出于好心，但你的所作所为已经让我们的小镇在劫难逃。'),
               L('Lord Ello Ebonlocke', '艾尔罗·埃伯洛克公爵'))
           ] },
@@ -2027,10 +2244,14 @@
           recap: L('You took the Embalmer’s heart from his bride’s grave, and Darkshire was protected.',
             '你从藏尸者妻子的坟墓中取出了他的心脏，夜色镇因此得到了庇护。'),
           text: [
-            L('Darkshire tells its children a story about the Embalmer: a kindly alchemist driven mad by his wife’s death, who put his own heart in her to bring her back. She returned hungry for human flesh, so he kept her buried.',
-              '夜色镇给孩子们讲过一个藏尸者的故事：一位和善的炼金术士因妻子之死而发疯，把自己的心脏放进她体内让她复活。她回来了，却渴望人肉，于是他把她埋在了地下。'),
-            L('The story was true, and you had been running his errands. Ello sent you to the bride’s grave for the heart, still beating. Its magic would guard Darkshire against the Embalmer.',
-              '这个故事是真的，而你一直在替他跑腿。艾尔罗派你去那位妻子的坟墓取回心脏，它仍在跳动。它的魔力将保护夜色镇免受藏尸者的侵害。')
+            L('Darkshire tells its children a story about the Embalmer: a kindly alchemist driven mad by the death of his wife, Eliza, who put his own heart in her to bring her back. She returned hungry for human flesh, so he kept her buried.',
+              '夜色镇给孩子们讲过一个藏尸者的故事：一位和善的炼金术士因妻子伊莉莎之死而发疯，把自己的心脏放进她体内让她复活。她回来了，却渴望人肉，于是他把她埋在了地下。'),
+            L('The story was true, and you had been running his errands.',
+              '这个故事是真的，而你一直在替他跑腿。'),
+            quote(L('His heart is his power. Find his wife’s grave, retrieve his heart, and bring it to me while it still beats.', '他的心脏就是他的力量。找到他妻子的坟墓，取出那颗心脏，趁它还在跳动时带来给我。'),
+              L('Lord Ello Ebonlocke', '艾尔罗·埃伯洛克公爵')),
+            L('You found Eliza’s grave and brought the heart back, still beating. The mayor who had told you that you doomed his town now said your name would stay in its annals forever. The heart’s magic would guard Darkshire against the Embalmer.',
+              '你找到了伊莉莎的坟墓，把那颗仍在跳动的心脏带了回来。那位曾说你害了小镇的镇长，如今说你的名字将永远留在夜色镇的史册里。心脏的魔力将保护夜色镇免受藏尸者的侵害。')
           ] }
       ],
       meaning: {
@@ -2119,7 +2340,63 @@
       links: [],
       sourceIds: ['stalvan-chain', 'stalvan-wiki']
     },
-    'defias-brotherhood': untold,
+    'defias-brotherhood': {
+      hook: L('Bandits in red masks have driven Westfall’s farmers off their land. The man who leads them once rebuilt Stormwind.', '蒙着红色面罩的匪徒把西部荒野的农民赶出了家园。而他们的首领，曾经重建过暴风城。'),
+      chapters: [
+        {
+          title: L('A Favor Owed', '一个人情'),
+          stepIds: [65, 132],
+          recap: L('Gryan Stoutmantle sent you to Lakeshire, where Wiley the Black repaid an old favor with a note that could have cost him his life.', '格里安·斯托曼派你前往湖畔镇。黑衣威利为了还一个旧人情，写下了一张可能让他送命的字条。'),
+          text: [
+            L('Gryan Stoutmantle was trying to hold Westfall together with volunteers. The gang that had emptied its farms called itself the Defias Brotherhood, and he did not know who led it or where it hid.', '格里安·斯托曼带着一群志愿者苦苦支撑着西部荒野。那伙让农场十室九空的匪徒自称迪菲亚兄弟会，可他既不知道首领是谁，也不知道他们藏在哪里。'),
+            L('But a rogue at the inn in Lakeshire owed him a favor. Wiley the Black was not happy to be reminded of it. He told you the Defias were planning something big, with gnolls, kobolds and even goblins working beside them, and he put the rest in writing.', '不过，湖畔镇旅店里有个盗贼欠他一个人情。黑衣威利可不乐意有人提起这件事。他告诉你，迪菲亚正在策划一件大事，豺狼人、狗头人，甚至地精都在与他们合作。其余的，他写在了字条上。'),
+            quote(L('What I am about to tell you could cost me my life.', '我接下来要告诉你的事，可能会要了我的命。'), L('Wiley the Black', '黑衣威利')),
+            L('Stoutmantle read the note and grumbled that he should have let the scoundrel rot. Then he read it again. It mentioned the Stonemasons.', '斯托曼读着字条，嘟囔说当初就该让这混蛋烂在牢里。接着他又读了一遍。上面提到了石匠。')
+          ]
+        },
+        {
+          title: L('The Stonemason', '石匠'),
+          stepIds: [135, 141, 142],
+          recap: L('Mathias Shaw gave the Brotherhood’s leader a name, Edwin VanCleef, and a messenger on the Westfall road carried the proof.', '马迪亚斯·肖尔说出了兄弟会首领的名字：艾德温·范克里夫。西部荒野路上的一名信使身上，带着确凿的证据。'),
+          text: [
+            L('Was it a slip of the tongue? Only one man would know. In Old Town, Mathias Shaw of SI:7 was very busy, until he saw Wiley’s note.', '那是说漏了嘴吗？只有一个人能弄清楚。在旧城区，军情七处的马迪亚斯·肖尔正忙得不可开交，直到他看见威利的字条。'),
+            L('The Stonemasons’ Guild had been run by Edwin VanCleef, the man who rebuilt Stormwind after the orcs razed it in the First War. When the work was finished, he and his men were unhappy with how the crown treated them. That, said Shaw, might explain a thing or two.', '石匠公会曾由艾德温·范克里夫掌管。第一次战争中，兽人把暴风城夷为平地，重建它的就是此人。工程完工后，他和手下对王室给他们的待遇十分不满。肖尔说，这也许能解释一些事情。'),
+            L('Stoutmantle knew the name well, and it hurt him to hear it. He would not believe it without proof.', '斯托曼对这个名字很熟悉，听到它让他很难受。没有证据，他不愿相信。'),
+            quote(L('To think that a man so industrious and talented could turn into such a scoundrel unnerves me.', '那么勤勉又有才华的人，竟会变成这样的恶棍，想想就让我心里发寒。'), L('Gryan Stoutmantle', '格里安·斯托曼')),
+            L('The proof was riding the roads between Moonbrook and the mines. You stopped a Defias messenger, and the letter he carried settled it.', '证据就在月溪镇与矿洞之间的路上来回奔走。你拦下了一名迪菲亚信使，他身上的信让一切有了定论。')
+          ]
+        },
+        {
+          title: L('Under Moonbrook', '月溪镇之下'),
+          stepIds: [155, 166, 214],
+          recap: L('A captured thief traded the hideout for his life, and you went down into the Deadmines after VanCleef.', '一个被抓的窃贼用藏身处的位置换了自己的命，你则深入死亡矿井，去找范克里夫。'),
+          text: [
+            L('Then came some luck. The militia had caught a thief stealing old Saldean’s wagon, and he offered to lead them to the hideout if they spared him. He was less than grateful for his bodyguard.', '这时，运气来了。民兵抓到了一个偷萨丁家马车的窃贼，他答应带他们去藏身处，只求饶他一命。对于派来保护他的人，他可没什么好脸色。'),
+            quote(L('The Defias gang wants my head now. If they see me with you, they’ll try to kill me.', '迪菲亚那帮人现在想要我的脑袋。要是看见我和你在一起，他们会杀了我的。'), L('The Defias Traitor', '迪菲亚叛徒')),
+            L('You walked him down the road into Moonbrook, fighting off his old friends, until he showed you the way in.', '你一路护着他走进月溪镇，击退他昔日的同伙，直到他把入口指给你看。'),
+            L('Stoutmantle gave the last order without any pleasure. It saddened him to condemn any man, he said, but Westfall would not know peace while VanCleef lived. Scout Riell told you how to know the Brotherhood’s inner circle: the higher the rank, the finer the red cloth. In the mines below the town, their masks were silk.', '斯托曼下达最后一道命令时，没有半点快意。他说，判任何人死刑都让他难过，可只要范克里夫还活着，西部荒野就不得安宁。哨兵瑞尔教你如何辨认兄弟会的核心成员：地位越高，红布越好。在镇子下方的矿井里，他们的面罩是丝绸做的。'),
+            L('You came back up without VanCleef’s men behind you, and Stoutmantle saluted. It was, he hoped, the beginning of the end.', '你重返地面，身后再没有范克里夫的手下追来。斯托曼向你敬礼。他希望，这就是兄弟会覆灭的开端。')
+          ]
+        }
+      ],
+      meaning: {
+        title: L('The Builder’s Bill', '建造者的账单'),
+        text: [
+          L('The man you were sent to kill had built the city that sent you. After the war the House of Nobles refused to pay the Stonemasons, the quarrel became a riot, and VanCleef led his men out of Stormwind and into Westfall. The farmers who paid for it had never owed him anything.', '你奉命去杀的人，建起了派你前去的那座城市。战后，贵族院拒付石匠的工钱，争执演变成暴动，范克里夫带着手下离开暴风城，来到西部荒野。为此付出代价的农民，从来不欠他什么。'),
+          L('He had a letter on him when he died, never sent. The Unsent Letter begins there, and it leads back to the court that would not pay.', '他死时身上带着一封没有寄出的信。《未寄出的信》就从那里开始，并把人引回那个不肯付钱的宫廷。')
+        ]
+      },
+      cast: [
+        { id: 'gryan-stoutmantle', chapter: 1, name: L('Gryan Stoutmantle', '格里安·斯托曼'), role: L('Leads the People’s Militia that defends Westfall.', '人民军的领袖，守卫着西部荒野。') },
+        { id: 'wiley-the-black', chapter: 1, name: L('Wiley the Black', '黑衣威利'), role: L('A Lakeshire rogue who owes Stoutmantle a favor.', '湖畔镇的盗贼，欠斯托曼一个人情。') },
+        { id: 'mathias-shaw', chapter: 2, name: L('Master Mathias Shaw', '马迪亚斯·肖尔'), role: L('The head of SI:7, who remembers the Stonemasons.', '军情七处首领，还记得石匠公会的往事。') },
+        { id: 'edwin-vancleef', chapter: 2, name: L('Edwin VanCleef', '艾德温·范克里夫'), role: L('The master builder who became the Defias leader.', '从建筑大师变成迪菲亚首领的人。') },
+        { id: 'defias-traitor', chapter: 3, name: L('The Defias Traitor', '迪菲亚叛徒'), role: L('A thief who trades the hideout for his life.', '用藏身处换自己一命的窃贼。') },
+        { id: 'scout-riell', chapter: 3, name: L('Scout Riell', '哨兵瑞尔'), role: L('Reads a bandit’s rank from the cloth of his mask.', '能从面罩的布料看出匪徒的地位。') }
+      ],
+      links: ['unsent-letter', 'missing-diplomat'],
+      sourceIds: ['letter', 'ul-onyxia']
+    },
     ...ALLIANCE_DUNGEON_GUIDE.stories,
     'dun-modr': {
       hook: L('The Dark Irons have blown up a bridge, taken a dwarven town, and left a handful of survivors to hold the road north.',

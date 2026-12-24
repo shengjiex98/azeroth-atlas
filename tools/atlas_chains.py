@@ -737,13 +737,9 @@ def site_chains(chains, picks, *, profiles=(), continents=None):
         factions = {source["faction"] for source in sources}
         faction = pick.get("faction") or (next(iter(factions)) if len(factions) == 1 else "Both")
         levels = [level for source in sources for level in source["levelSpan"] or []]
-        covered_continents = {continent for source in sources for continent in source["continents"]}
-        signals = {"steps": len(steps), "maps": len(zones), "continents": len(covered_continents),
-                   **{key: sum(source[key] for source in sources)
-                      for key in ("elite", "rareElite", "boss", "dungeonSteps")}}
         published[pick_id] = {"id": pick_id, "title": title, "faction": faction,
                               "levels": [min(levels), max(levels)] if levels else None,
-                              "zoneIds": list(zones), "signals": signals, "steps": steps}
+                              "zoneIds": list(zones), "steps": steps}
     return published
 
 

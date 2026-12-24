@@ -343,7 +343,6 @@
   const locale = () => language.current === 'zh' ? 'zh-CN' : 'en';
   const localDate = time => new Date(time * 1000).toLocaleDateString(locale(), { dateStyle: 'medium' });
   const localTime = time => new Date(time * 1000).toLocaleTimeString(locale(), { timeStyle: 'short' });
-  const questCount = n => u(n === 1 ? 'sessionQuest' : 'sessionQuests', { n });
   const chapterCount = (n, total) => u('storyChapterOf', { n, total });
 
   function timeRange(start, end, includeDate = false) {
@@ -396,13 +395,13 @@
     return u('session' + period, { day: date.toLocaleDateString(locale(), { weekday: 'long' }) });
   }
 
-  function sessionStoryCard({ id, status, chapter, latest, questCount: n }) {
+  function sessionStoryCard({ id, status, chapter, latest }) {
     const story = W.chains[id];
     const stamp = [
       status === 'advanced' && chapter >= 0 ? chapterCount(chapter + 1, story.chapters.length) : localTime(latest.t),
       latest.map != null && zoneName(latest.map)
     ].filter(Boolean).join(' · ');
-    const line = story?.chapters[chapter]?.recap ?? story?.hook ?? u(n === 1 ? 'sessionStoryQuest' : 'sessionStoryQuests', { n });
+    const line = story.chapters[chapter]?.recap ?? story.hook;
     const photo = hasPhotoPosition(latest) ? mapPhoto(latest.map, [latest], { square: true }) : '';
     return `<a class="session-story ${photo ? 'has-photo' : ''}" data-story-status="${status}" href="${esc(chainHref(id, chapter + 1))}">
       ${photo}<span class="session-story-copy"><span class="story-stamp">${esc(stamp)}</span>
@@ -418,7 +417,8 @@
     const maps = (session.route.some(isZone) ? session.route : session.events.map(event => event.map))
       .filter(isZone).filter((map, i, route) => map !== route[i - 1]);
     const facts = [localDate(start), timeRange(start, end),
-      startLevel !== null && u('storyLevelRange', { start: startLevel, end: endLevel }), questCount(session.questCount)]
+      startLevel !== null && (startLevel === endLevel ? u('storyLevel', { level: startLevel })
+        : u('storyLevelRange', { start: startLevel, end: endLevel }))]
       .filter(Boolean).join(' · ');
     const stories = sessionStories(session, C, J, W.chains);
     const groups = [
@@ -564,33 +564,21 @@
       ${zone.sourceIds.length ? `<details class="entry-sources"><summary>${ui('sourcesForEntry')}</summary>${sourceList(zone.sourceIds)}</details>` : ''}`;
   }
 
-  function chainWhy({ signals }) {
-    const { steps, maps, continents, elite, rareElite, boss, dungeonSteps } = signals;
-    return [
-      u('chainWhySteps', { n: steps }),
-      u(maps === 1 ? 'chainWhyMap' : 'chainWhyMaps', { n: maps }),
-      continents > 1 && u('chainWhyContinents', { n: continents }),
-      elite && u(elite === 1 ? 'chainWhyElite' : 'chainWhyElites', { n: elite }),
-      rareElite && u(rareElite === 1 ? 'chainWhyRareElite' : 'chainWhyRareElites', { n: rareElite }),
-      boss && u(boss === 1 ? 'chainWhyBoss' : 'chainWhyBosses', { n: boss }),
-      dungeonSteps && u(dungeonSteps === 1 ? 'chainWhyDungeonStep' : 'chainWhyDungeonSteps', { n: dungeonSteps })
-    ].filter(Boolean).join(' · ');
+  function playedChapter(chain) {
+    return chapterProgress(chain, W.chains[chain.id].chapters, J).findLastIndex(chapter => chapter.played);
   }
 
-  function chainRow(chain, progress) {
-    const { levels, steps } = chain;
-    const next = progress.status === 'inProgress' && ['active', 'next'].map(status =>
-      steps.find(step => progress.steps.get(step.id).status === status)).find(Boolean);
-    const giver = next?.giver;
-    const nextText = next && (giver?.map != null
-      ? ui('chainNextStep', { step: t(next.name), giver: t(giver.name), zone: zoneName(giver.map) })
-      : ui('chainNextStepName', { step: t(next.name) }));
-    const detail = [
-      progress.status !== 'notStarted' && u('chainCount', { done: progress.done, total: steps.length }),
-      levels && u('levelRange', { levels: [...new Set(levels)].join('–') })
-    ].filter(Boolean).join(' · ');
-    return `<li class="chain-row">${chainLink(chain)}${detail ? `<p>${esc(detail)}</p>` : ''}
-      <p class="muted">${esc(chainWhy(chain))}</p>${nextText ? `<p class="chain-next">${nextText}</p>` : ''}</li>`;
+  function storyStage(chain, status) {
+    if (status === 'completed') return u('storyFinished');
+    const played = playedChapter(chain);
+    return played >= 0 ? chapterCount(played + 1, W.chains[chain.id].chapters.length) : u('storyNotStarted');
+  }
+
+  function chainRow(chain, { status }) {
+    const { hook, chapters } = W.chains[chain.id];
+    const line = status === 'inProgress' ? chapters[playedChapter(chain)]?.recap ?? hook : hook;
+    return `<li class="chain-row">${J ? `<span class="story-stamp">${esc(storyStage(chain, status))}</span>` : ''}
+      ${chainLink(chain)}<p>${rich(line)}</p></li>`;
   }
 
   function journeyChains() {
@@ -615,17 +603,6 @@
     return items ? `<section><h2>${ui('chainsHere')}</h2><ul class="chain-rows">${items}</ul></section>` : '';
   }
 
-  function chainGroups(chain) {
-    const groups = [];
-    const depth = new Map();
-    for (const [index, step] of chain.steps.entries()) {
-      const level = Math.max(0, ...step.after.map(id => depth.get(id) + 1));
-      depth.set(step.id, level);
-      (groups[level] ||= []).push({ step, n: index + 1 });
-    }
-    return groups;
-  }
-
   function chainLocation(point) {
     const name = t(point.name ?? point.label);
     return point.map == null ? esc(name) : ui('chainAt', { name, zone: zoneName(point.map) });
@@ -639,8 +616,6 @@
     const endpoints = [['chainGiver', step.giver], ['chainTurnIn', step.turnIn]].filter(([, point]) => point)
       .map(([label, point]) => `<span class="sr-only">${ui(label)} </span>${chainLocation(point)}`)
       .join(' <span aria-hidden="true">→</span> ');
-    const goals = step.goals.map(goal =>
-      `<li>${ui('chainGoal_' + goal.kind, { label: t(goal.label) })} <span class="muted">· ${esc(zoneName(goal.map))}</span></li>`).join('');
     const links = step.questIds.map(id => `<a href="https://www.wowhead.com/forever/quest=${id}" target="_blank"
       rel="noopener noreferrer">${ui(step.questIds.length > 1 ? 'chainWowheadQuest' : 'chainWowhead', { id })}</a>`);
     return `<article id="chain-step-${step.id}" class="chain-step">
@@ -650,7 +625,6 @@
       </button></h3>
       <div class="chain-step-details">
         ${endpoints ? `<p>${endpoints}</p>` : ''}
-        ${goals ? `<ul>${goals}</ul>` : ''}
         <p class="chain-step-meta">${turnIn ? `<span>${turnIn}</span>` : ''}${links.join('')}</p>
       </div></article>`;
   }
@@ -683,15 +657,13 @@
 
   function chapterDuration(timed) {
     const seconds = timed.at(-1).t - timed[0].t;
-    const quests = questCount(timed.length);
-    if (seconds > 86400) return u('storyQuestsOver', { quests, days: Math.ceil(seconds / 86400) });
+    if (seconds > 86400) return u('storyDays', { days: Math.ceil(seconds / 86400) });
     const minutes = Math.floor(seconds / 60);
     const unit = (number, unit) => new Intl.NumberFormat(locale(), { style: 'unit', unit, unitDisplay: 'long' }).format(number);
     const hours = Math.floor(minutes / 60);
     const part = minutes % 60;
-    const duration = !minutes ? u('storyShortDuration') : !hours ? unit(part, 'minute') : !part ? unit(hours, 'hour') :
+    return !minutes ? u('storyShortDuration') : !hours ? unit(part, 'minute') : !part ? unit(hours, 'hour') :
       u('storyHoursAndMinutes', { hours: unit(hours, 'hour'), minutes: unit(part, 'minute') });
-    return u('storyQuestsIn', { quests, duration });
   }
 
   function chapterPhoto(chapter, { timed, backfilled }, n) {
@@ -734,7 +706,7 @@
         ? `<blockquote><p>${rich(paragraph.quote)}</p><cite>${E(paragraph.by)}</cite></blockquote>`
         : `<p>${rich(paragraph)}</p>`).join('')}</div>
       ${progress.played ? chapterPhoto(chapter, progress, n) + storyInterlude(progress, chain.id) : ''}
-      <details id="chapter-quests-${n}" class="chapter-quests"><summary>${ui('storyChapterQuests', { n: chapter.stepIds.length })}</summary>
+      <details id="chapter-quests-${n}" class="chapter-quests"><summary>${ui('storyChapterQuests')}</summary>
         <div class="chain-steps">${chain.steps.flatMap((step, i) => chapter.stepIds.includes(step.id)
           ? [chainStepCard({ step, n: i + 1 }, steps.get(step.id))] : []).join('')}</div></details></section>`;
   }
@@ -767,12 +739,7 @@
     if (!ids.length) return '';
     return `<section><h2>${ui('storyConnections')}</h2><ul class="story-connections">${ids.map(id => {
       const chain = C[id];
-      const { status } = chainProgress(chain, J);
-      const chapters = W.chains[id].chapters;
-      const index = chapterProgress(chain, chapters, J).findLastIndex(chapter => chapter.played);
-      const label = status === 'completed' ? u('storyFinished') : index >= 0 ? chapterCount(index + 1, chapters.length) :
-        u(status === 'inProgress' ? 'chainsInProgress' : 'storyNotStarted');
-      return `<li>${chainLink(chain)}<span>${esc(label)}</span></li>`;
+      return `<li>${chainLink(chain)}<span>${esc(storyStage(chain, chainProgress(chain, J).status))}</span></li>`;
     }).join('')}</ul></section>`;
   }
 
@@ -798,17 +765,9 @@
   function chainPage(id) {
     const chain = C[id];
     const progress = chainProgress(chain, J);
-    const authored = W.chains[id];
     const close = `<a class="icon-button chain-close" href="${panelHref(null)}" aria-label="${ui('close')}" title="${ui('close')}">×</a>`;
     if (!progress.visible) return `<div class="chain-heading">${entryHeading(ui('chainHidden'))}${close}</div>`;
-    if (authored?.chapters.length) return chainStory(chain, authored, progress, close);
-    const groups = chainGroups(chain).map(group => {
-      const cards = group.map(entry => chainStepCard(entry, progress.steps.get(entry.step.id))).join('');
-      return group.length === 1 ? cards : `<div class="chain-parallel" role="group" aria-label="${ui('chainParallel')}">
-        <p>${ui('chainParallel')}</p>${cards}</div>`;
-    }).join('');
-    return `<div class="chain-heading">${entryHeading(E(chain.title), '', esc(chainWhy(chain)))}${close}</div>
-      <section><h2>${ui('chainSteps')}</h2><div class="chain-steps">${groups}</div></section>`;
+    return chainStory(chain, W.chains[id], progress, close);
   }
 
   function guidePage() {
@@ -820,10 +779,9 @@
         `<li><details ${index === 0 ? 'open' : ''}><summary>${E(title)}</summary>
           <ul class="story-connections">${storyIds.map(id => {
             const chain = C[id];
-            const { status, done } = chainProgress(chain, J);
-            const progress = status === 'completed' ? u('storyFinished') : status === 'inProgress'
-              ? u('chainCount', { done, total: chain.steps.length }) : '';
-            return `<li>${chainLink(chain)}${progress ? `<span>${esc(progress)}</span>` : ''}</li>`;
+            const { status } = chainProgress(chain, J);
+            return `<li>${chainLink(chain)}${J && status !== 'notStarted'
+              ? `<span>${esc(storyStage(chain, status))}</span>` : ''}</li>`;
           }).join('')}</ul></details></li>`).join('')}</ul>`;
   }
 
@@ -1056,7 +1014,7 @@
       const status = state.journey ? progress.steps.get(step.id).status : '';
       const locations = [
         [step.giver, step.giver && u('chainGiver') + ' · ' + t(step.giver.name)],
-        ...step.goals.map(goal => [goal, u('chainGoal_' + goal.kind, { label: t(goal.label) })]),
+        ...step.goals.map(goal => [goal, t(goal.label)]),
         [step.turnIn, step.turnIn && u('chainTurnIn') + ' · ' + t(step.turnIn.name)]
       ];
       const stepPins = new Map();

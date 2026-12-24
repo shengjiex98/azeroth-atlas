@@ -339,8 +339,7 @@
     return sessions.map(session => {
       // Zone visits include zones only flown or ridden through; the recap route lists zones with activity.
       const maps = session.events.filter(event => event.type !== 'R' && event.map != null).map(event => event.map);
-      return { ...session, questCount: session.events.filter(isTurnIn).length,
-        route: maps.filter((map, i) => map !== maps[i - 1]),
+      return { ...session, route: maps.filter((map, i) => map !== maps[i - 1]),
         startLevel: levels.findLast(event => event.t < session.start)?.level ?? null,
         endLevel: levelAt(levels, session.end) };
     });
@@ -364,8 +363,7 @@
       const step = chain.steps.find(step => step.questIds.includes(latest.questID));
       const chapter = authored[id]?.chapters.findIndex(chapter => chapter.stepIds.includes(step.id)) ?? -1;
       stories.push({ id, status: finished ? 'finished' : earlier ? 'advanced' : 'started',
-        chapter, latest: { t: latest.t, ...turnInPosition(latest) },
-        questCount: activity.filter(isTurnIn).length });
+        chapter, latest: { t: latest.t, ...turnInPosition(latest) } });
     }
     return stories.sort((a, b) => b.latest.t - a.latest.t);
   }

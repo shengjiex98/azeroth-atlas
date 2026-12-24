@@ -46,6 +46,10 @@ With a journey loaded, the reading panel opens on the latest session recap.
 The recap links to the chapters touched in that session. Authored chain pages
 pair chapter prose with turn-in map crops and keep the quest cards in
 disclosures. The next chapter and the story's meaning unlock with progress.
+Story lists show the latest chapter's recap, or the hook before the first
+chapter. The journal tells stories: it never shows objectives, kill counts, or
+step tallies. Every chain in `atlas/data/chains.js` needs an authored story, and
+every chapter quotes someone from its quests.
 See `journeySessions`, `sessionStories`, `chapterProgress`, and
 `chapterInterludes` in [atlas/journey.js](atlas/journey.js) for the journal
 rules, and `sessionRecap` and `chainStory` in [atlas/app.js](atlas/app.js) for
