@@ -56,6 +56,8 @@ const glossaryNames = new Set(Object.values(WORLD.glossary).flatMap(entry =>
   [entry.name.en, entry.name.zh].map(name => name.replaceAll('’', "'"))
 ));
 
+const hasChinese = text => /\p{Script=Han}/u.test(text);
+
 function checkData(value, path, problems) {
   if (value === null || typeof value !== 'object') return;
 
@@ -64,6 +66,8 @@ function checkData(value, path, problems) {
       const translation = value[language];
       if (typeof translation !== 'string' || !translation.trim()) {
         problems.push(`${path} has an empty ${language} translation`);
+      } else if (language === 'zh' && path.startsWith('CHAINS.') && !hasChinese(translation)) {
+        problems.push(`${path} has no Chinese text: ${translation}`);
       } else if (path.startsWith('WORLD.')) {
         for (const [, term] of translation.matchAll(/\{([^{}]+)\}/g)) {
           if (!glossaryNames.has(term.replaceAll('’', "'"))) {
@@ -89,6 +93,14 @@ test('lore and interface translations are nonempty and all lore references resol
   const problems = [];
   for (const [name, table] of Object.entries({ WORLD, LORE_UI, LORE_ZONE_NAMES })) {
     checkData(table, name, problems);
+  }
+  for (const [name, table] of Object.entries({ LORE_UI, LORE_ZONE_NAMES })) {
+    for (const [key, value] of Object.entries(table)) {
+      if (typeof value === 'string') problems.push(`${name}.${key} is not translated`);
+    }
+  }
+  for (const [id, { title, note }] of Object.entries(WORLD.sources)) {
+    if ([title, note].some(value => typeof value === 'string')) problems.push(`WORLD.sources.${id} is not translated`);
   }
   assert.deepEqual(problems, []);
 });
@@ -157,13 +169,8 @@ test('the picked chains and their authored lore share valid IDs', () => {
   assert.deepEqual(Object.keys(CHAINS).sort(), ids);
   assert.deepEqual(Object.keys(WORLD.chains).sort(), ids);
   function localized(value, path) {
-    if (typeof value === 'string') {
-      assert.ok(value.trim(), `${path} is missing English text`);
-      return;
-    }
-    for (const language of ['en', 'zh']) {
-      assert.ok(typeof value?.[language] === 'string' && value[language].trim(), `${path} is missing ${language}`);
-    }
+    assert.ok(typeof value?.en === 'string' && value.en.trim(), `${path} is missing en`);
+    assert.ok(typeof value?.zh === 'string' && hasChinese(value.zh), `${path} is missing zh`);
   }
   for (const [id, { hook, chapters, meaning, cast, links, sourceIds }] of Object.entries(WORLD.chains)) {
     if (hook !== null) localized(hook, `${id} hook`);
@@ -203,13 +210,13 @@ test('the picked chains and their authored lore share valid IDs', () => {
 test('every Alliance Dungeon Guide section links authored quest stories', () => {
   const { sections, stories } = ALLIANCE_DUNGEON_GUIDE;
   assert.equal(sections.length, 26);
-  assert.equal(new Set(sections.map(section => section.title)).size, sections.length);
+  assert.equal(new Set(sections.map(section => section.title.en)).size, sections.length);
   for (const { title, storyIds } of sections) {
-    assert.ok(title.trim() && storyIds.length, 'Guide sections need a title and stories');
-    assert.equal(new Set(storyIds).size, storyIds.length, `${title} repeats a story link`);
+    assert.ok(title.en?.trim() && hasChinese(title.zh ?? '') && storyIds.length, 'Guide sections need a bilingual title and stories');
+    assert.equal(new Set(storyIds).size, storyIds.length, `${title.en} repeats a story link`);
     for (const id of storyIds) {
-      assert.ok(WORLD.chains[id]?.chapters.length, `${title} links an unwritten story: ${id}`);
-      assert.notEqual(CHAINS[id].faction, 'Horde', `${title} links a Horde-only story: ${id}`);
+      assert.ok(WORLD.chains[id]?.chapters.length, `${title.en} links an unwritten story: ${id}`);
+      assert.notEqual(CHAINS[id].faction, 'Horde', `${title.en} links a Horde-only story: ${id}`);
     }
   }
   const linked = new Set(sections.flatMap(section => section.storyIds));
