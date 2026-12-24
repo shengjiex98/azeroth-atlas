@@ -78,6 +78,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         QuestItems.schedule(questItemIndexReady)
         ns.initJournal()
         if ns.initRoute then ns.initRoute() end
+        if ns.Features then ns.Features.init(RosettaDB) end
         -- Seed the header if the session ends before the regular collectors run.
         if not record.info then runCollector("info") end
         for name in pairs(ns.collectors) do markDirty(name) end
@@ -179,6 +180,7 @@ SlashCmdList.ROSETTA = function(msg)
     if command and command:lower() == "bag" then return BagCheck.command(args) end
     if command and command:lower() == "spikes" then return ns.spikesCommand(args) end
     msg = strtrim(msg or ""):lower()
+    if msg == "features" and ns.openFeatures then return ns.openFeatures() end
     if msg == "snap" then return snapshot() end
     if msg == "export" then return export() end
     local journalCommand = msg:match("^journal%s+(.+)$")

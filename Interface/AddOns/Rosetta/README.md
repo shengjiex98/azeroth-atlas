@@ -1,6 +1,6 @@
 # Rosetta
 
-Version 1.9.1
+Version 1.10.0
 
 Exports the logged-in character's data to the account SavedVariables file
 `WTF/Account/<account>/SavedVariables/Rosetta.lua`, under `RosettaDB.characters["<Name>-<Realm>"]`.
@@ -27,6 +27,7 @@ Exports the logged-in character's data to the account SavedVariables file
 | `maps` | each zone's rectangle on its continent map and its world corners (for the lore atlas) | login |
 | `notes` | account-wide notes shared by all characters | edits and slash appends |
 | `spikes` | the last 20 spike reports, from every computer, and the Spikes button position | each report |
+| `features` | account-wide on/off state and options of each optional feature | each change |
 
 Each snapshot section is rebuilt only when one of its events fires, at most once per second (`DEBOUNCE_SECONDS` in `Core.lua`).
 A section that fails stores its error in `errors.<section>`; `costMs.<section>` records the last rebuild time.
@@ -52,6 +53,7 @@ located.
 
 - Data reaches disk only on `/reload`, logout, or exit.
 - `/rosetta` opens the info page (also under Options > AddOns > Rosetta): export status per section.
+- `/rosetta features` opens the list of optional features.
 - `/rosetta snap` (or `/csnap`) rebuilds the snapshot sections and prints per-section cost and errors.
 - `/rosetta export`, or the shortcut `/rx`, opens the selected copy string. A key can be bound under Key Bindings > AddOns > Rosetta. Ctrl+C (Cmd+C on a Mac) copies it and closes the window; paste it into the Azeroth Atlas.
 - `/rosetta journal off` and `/rosetta journal on` pause and resume recording.
@@ -61,6 +63,28 @@ located.
 
 To add a section, call `collector(name, events, collect, onLogout)` in `Collectors.lua`.
 Set `onLogout` only for a section with no refresh event: on a real logout most game APIs already return empty values.
+
+## Features
+
+`/rosetta features` (or Options > AddOns > Rosetta > Features) lists the optional
+features, all off by default. The search box matches every word against names and
+descriptions. A feature whose required addons are not loaded is greyed out with the
+reason. When a change needs a `/reload`, the page says so and shows a Reload UI button.
+
+To add a feature, create a file in `Features/` that calls `ns.Features.register(def)`
+and list it in `Rosetta.toc`. `Features.lua` documents the fields. Add the addons it
+requires to `OptionalDeps` so they load first.
+
+### AHDB -> CraftProfit price source
+
+Lets CraftProfit price recipes from AHDB's scans. Turn it on, then pick AHDB as the
+price source in CraftProfit's options (or `/cf source ahdb`); CraftProfit's Automatic
+setting never picks it. Before turning it off, pick another source there.
+
+Reagent cost and sale price can each use the latest lowest price (default), the latest
+median, or the typical lowest price over 30 days. The sale price falls back to the
+30-day typical price when the last scan of an item is over 7 days old. Prices come from
+your faction's auction house, or the neutral one if you viewed that last.
 
 ## Route
 
