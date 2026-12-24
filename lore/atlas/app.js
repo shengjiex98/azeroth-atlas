@@ -817,7 +817,7 @@
     }
     return `${entryHeading(ui('allianceDungeonGuide'), '', ui('guideStoriesIntro'))}
       <ul class="guide-sections">${guide.sections.map(({ title, storyIds }, index) =>
-        `<li><details ${index === 0 ? 'open' : ''}><summary>${esc(title)}</summary>
+        `<li><details ${index === 0 ? 'open' : ''}><summary>${E(title)}</summary>
           <ul class="story-connections">${storyIds.map(id => {
             const chain = C[id];
             const { status, done } = chainProgress(chain, J);
@@ -1681,6 +1681,13 @@
       hideTip();
       if (!state.card) setHot(null);
     }
+  });
+
+  // Right-click zooms out like the in-game map. A long press on a touchscreen also fires contextmenu.
+  map.addEventListener('contextmenu', event => {
+    if (!route.base.zone || pointerType === 'touch' || event.target.closest('#map-popover, #map-controls')) return;
+    event.preventDefault();
+    location.hash = mapHref(homePath(route.base.continent));
   });
 
   const reading = $('reading-scroll');

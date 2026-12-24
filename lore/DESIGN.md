@@ -3,8 +3,9 @@
 The map is the starting point for exploring Azeroth. The continent view leads to
 individual zones, where lore covers local hubs, history, and storylines in story
 order. Sagas, the glossary, and sources open from the map. Zone outlines provide
-click and tap targets. The reading panel sits beside the map on desktop and
-opens as a bottom sheet on phones.
+click and tap targets, and right-clicking a zone map returns to its continent.
+The reading panel sits beside the map on desktop and opens as a bottom sheet on
+phones.
 
 The journey is an optional layer on the same maps. The continent view shows
 visited zones. The zone view groups time spent, quest turn-ins, and deaths into

@@ -592,6 +592,45 @@ SITE_OBJECTIVES = {
     "Reginald's March": ("other", "Reginald's March", "雷吉纳德的行军"),
 }
 
+# Chinese names for quests, characters, items and objectives that QuestieDB lists only in English.
+SITE_NAMES_ZH = {
+    "Hearts of the Lost": "失散者之心",
+    "Accessories of the Lost": "失散者的随身物品",
+    "Sentiments of the Lost": "失散者的心意",
+    "Essene Villard": "埃森·维拉德",
+    "Essene's Necklace": "埃森的项链",
+    "Essene's Spellbook": "埃森的法术书",
+    "Essene's Waterskin": "埃森的水袋",
+    "Protect Kinelory": "保护基恩洛",
+    "Protect Belnistrasz while he performs the ritual to shut down the idol": "在奔尼斯特拉兹举行仪式封印神像时保护他",
+    "Search for the Temple of Atal'Hakkar": "寻找阿塔哈卡神庙",
+    "Explore the Hidden Chamber": "探索密室",
+    "Slay Vale Screechers and use Yeh'kinya's Bramble on their corpse.": "击杀山谷尖啸者，并在其尸体上使用叶基亚的树枝",
+    "Search the Altar of Zul": "搜索祖尔祭坛",
+    "Free Raschal.": "解救拉斯卡尔",
+    "Use the Gorishi Queen Lure.": "使用格里什皇后诱引剂",
+    "Escort OOX-17/TN to Steamwheedle Port": "护送OOX-17/TN前往热砂港",
+    "Escort OOX-09/HL to the shoreline beyond Overlook Cliff": "护送OOX-09/HL前往望海崖外的海岸",
+    "Escort OOX-22/FE to the dock along the Forgotten Coast": "护送OOX-22/FE前往被遗忘的海岸的码头",
+    "Use the Altered Black Dragonflight Molt on Bael'gar's corpse.": "在贝尔加的尸体上使用特殊的黑龙皮",
+    "Release the Servant": "释放仆从",
+    "Teleport to the top of the mountain.": "传送到山顶",
+    "Use the Ward of the Defiler to summon Razelikh.": "使用污染者防护结界召唤拉瑟莱克",
+    "Explore the craters in Shatter Scar Vale": "探索碎痕谷的凹坑",
+    "Protect Arko'narin out of Shadow Hold": "保护亚科纳琳逃离暗影堡",
+    "Incantation of Celebras": "塞雷布拉斯的咒语",
+    "Place the Bait in front of Miblon Snarltooth.": "将诱饵放在米布隆·乱齿面前",
+    "Discover the secret of the Altar of Elune": "揭开艾露恩祭坛的秘密",
+    "Use it when Ranshalla tells you to": "当兰莎尔拉让你用的时候就用它",
+    "Slay ghouls to free Darrowshire spirits": "杀死食尸鬼以释放达隆郡居民的灵魂",
+    "Place the Relic Bundle in the Town Square.": "将遗物包裹放在城镇广场中",
+    "Search the false grave for the Taelan's Hammer.": "在伪造的坟墓中寻找泰兰之锤",
+    "Ask for the illusion": "询问幻象",
+    "Redemption?": "救赎？",
+    "The Blightcaller Uncovered": "揭露凋零者",
+    "Shipment delivered to Mount Hyjal before it expires": "在时限内将货物送到海加尔山",
+}
+
 
 def selected_parts(pick, profiles, continents):
     quest_ids = pick["questIds"]
@@ -618,7 +657,7 @@ def selected_parts(pick, profiles, continents):
 def site_chains(chains, picks, *, profiles=(), continents=None):
     def localized(names, fallback=""):
         en = names.get("enUS") or fallback
-        return {"en": en, "zh": names.get("zhCN") or en}
+        return {"en": en, "zh": names.get("zhCN") or SITE_NAMES_ZH.get(en, en)}
 
     def point(location):
         pin = location["point"]
@@ -692,8 +731,6 @@ def site_chains(chains, picks, *, profiles=(), continents=None):
         title = localized(parts[0]["firstQuest"]["name"])
         if isinstance(pick.get("title"), str):
             title["en"] = pick["title"]
-            if "questIds" in pick:
-                title["zh"] = pick["title"]
         elif pick.get("title"):
             title.update(pick["title"])
         sources = [part["signals"] for part in parts]
