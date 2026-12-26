@@ -249,7 +249,7 @@ quest(45, 27, "Boundary Quest")
 quest(46, 26, "Guide Drops Chain", { nextQuestInChain = 39 })
 
 local ns = { initJournal = function() end, scheduleQuestBackfill = function() end }
-for _, file in ipairs({ "Util.lua", "QuestItems.lua", "Collectors.lua", "BagCheck.lua", "Core.lua" }) do
+for _, file in ipairs({ "Util.lua", "Commands.lua", "QuestItems.lua", "Collectors.lua", "BagCheck.lua", "Core.lua" }) do
     assert(loadfile(ADDON_PATH .. file))("Rosetta", ns)
 end
 fill(0, stack(mixed), stack(unused), stack(clientOnly), stack(specialOnly))
@@ -397,7 +397,7 @@ fire("ZONE_CHANGED_NEW_AREA")
 fill(0, stack(gear), stack(unused))
 map = 1454
 fire("ZONE_CHANGED_NEW_AREA")
-eq(output(), "Orgrimmar: 1 quest item can be deleted. /rosetta bag lists them.",
+eq(output(), "Orgrimmar: 1 quest item can be deleted. /rs bag lists them.",
     "capital reminder counts quest items only")
 fire("ZONE_CHANGED_NEW_AREA")
 fire("PLAYER_ENTERING_WORLD")

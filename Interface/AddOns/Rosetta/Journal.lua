@@ -369,7 +369,7 @@ local function command(action)
             journal.enabled = true
         end
     elseif action ~= "status" then
-        print("|cff33ff99Rosetta|r Use /rosetta journal off, on, or status.")
+        print("|cff33ff99Rosetta|r Use /rs journal off, on, or status.")
         return
     end
     print("|cff33ff99Rosetta|r Journal " .. ns.journalStatus())
@@ -382,3 +382,8 @@ function ns.journalCommand(action)
         print("|cff33ff99Rosetta|r " .. ns.journalStatus())
     end
 end
+
+ns.addCommand("journal", "[off | on | status]", "controls the journal or shows its status.", function(args)
+    args = strtrim(args):lower()
+    ns.journalCommand(args ~= "" and args or "status")
+end)

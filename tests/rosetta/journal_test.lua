@@ -528,18 +528,17 @@ for _, modifier in ipairs({ "IsControlKeyDown", "IsMetaKeyDown" }) do
     assert(not exportFrame.shown, modifier .. ": copy closes the frame")
     _G[modifier] = nil
 end
-SlashCmdList.ROSETTAEXPORT("")
-assert(exportFrame.shown, "/rx opens the export")
+SlashCmdList.ROSETTA("export")
+assert(exportFrame.shown, "/rs export opens the export")
 exportFrame:Hide()
-eq(SLASH_ROSETTAEXPORT1, "/rx", "export shortcut")
 RosettaExport()
 assert(exportFrame.shown, "key binding opens the export")
 exportFrame:Hide()
 log = {}
-SlashCmdList.ROSETTAEXPORT("")
+SlashCmdList.ROSETTA("export")
 assert(not decode(ns.record.summary):find("\nO|", 1, true), "empty log omitted even before collector debounce")
 exportFrame:Hide()
-report("PASS export saves, selects, and closes, including on copy; /rx and the key binding open it")
+report("PASS export saves, selects, and closes, including on copy; /rs export and the key binding open it")
 
 local labels = journal.summaryIndex.labels
 local counts = labels["1426:19:1"]

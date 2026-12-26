@@ -6,8 +6,13 @@
 --   last       money after the last recorded change
 --   untracked  sum of changes made while the ledger was not recording
 --   days       ["YYYY-MM-DD"][category] = { money in, money out }; every total comes from here
---   entries    the latest changes for the list, oldest first: { time, category, amount, note }
--- start + all days + untracked always equals last.
+--   entries    the latest changes for the list, oldest first: { time, category, amount, note, item, count, action }
+--   errors     [game function] = last error while reading what a click did
+--   items      ["YYYY-MM-DD"][item][action] = { count, money, unknown, gross, cut }; money is signed, unknown counts
+--              the changes without a known count, gross and cut are for auction sales
+-- LedgerItems.lua adds more. An item is an item ID, or a name while the ID is not known.
+-- start + all days + untracked always equals last. Items only repeat money that is also in days, so what a category
+-- has beyond its items is money without a known item.
 local _, ns = ...
 local U = ns.U
 
@@ -34,8 +39,6 @@ local WINDOWS = {
     MAIL_SHOW = { "mail", "MailFrame", "MAIL_CLOSED" },
     TRADE_SHOW = { "trade", "TradeFrame", "TRADE_CLOSED" },
 }
-local CLOSES = {}
-for _, window in pairs(WINDOWS) do CLOSES[window[3]] = window end
 
 local book                      -- this character's saved ledger
 local active, hooked = false, false
@@ -50,15 +53,37 @@ local function day(t)
     return date("%Y-%m-%d", t)
 end
 
-local function save(category, amount, note, at)
-    local key = day(at)
-    book.days[key] = book.days[key] or {}
-    local totals = book.days[key][category] or { 0, 0 }
-    book.days[key][category] = totals
+local function dayTable(name, at, key)
+    local days = book[name]
+    local date = day(at)
+    days[date] = days[date] or {}
+    days[date][key] = days[date][key] or {}
+    return days[date][key]
+end
+
+---Adds to an item's totals. The money must also be saved, or cancel out, or items and categories stop agreeing.
+function ledger.addItem(at, item, action, money, count, gross, cut)
+    local actions = dayTable("items", at, item)
+    local totals = actions[action] or { 0, 0, 0 }
+    actions[action] = totals
+    totals[1], totals[2] = totals[1] + (count or 0), totals[2] + money
+    if not count then totals[3] = totals[3] + 1 end
+    if gross then totals[4], totals[5] = (totals[4] or 0) + gross, (totals[5] or 0) + (cut or 0) end
+end
+
+-- details, all optional: note, item, action, count, gross, cut, and saved() to run afterwards.
+local function save(category, amount, at, details)
+    details = details or {}
+    local totals = dayTable("days", at, category)
     local side = amount > 0 and 1 or 2
+    totals[1], totals[2] = totals[1] or 0, totals[2] or 0
     totals[side] = totals[side] + math.abs(amount)
-    book.entries[#book.entries + 1] = { at, category, amount, note }
+    if details.item then
+        ledger.addItem(at, details.item, details.action, amount, details.count, details.gross, details.cut)
+    end
+    book.entries[#book.entries + 1] = { at, category, amount, details.note, details.item, details.count, details.action }
     if #book.entries > MAX_ENTRIES then table.remove(book.entries, 1) end
+    if details.saved then details.saved(amount, at) end
 end
 
 -- Files the changes that have waited long enough for a cue, or all of them.
@@ -75,7 +100,7 @@ local function decide(all)
                 end
             end
         end
-        save(category, change.amount, note, change.at)
+        save(category, change.amount, change.at, { note = note })
     end
     refresh()
 end
@@ -88,25 +113,55 @@ local function openWindow()
     return (not frame or frame:IsShown()) and current[1] or nil
 end
 
-local function expect(category, amount, note)
-    expected[#expected + 1] = { category = category, amount = amount, note = note, at = GetTime() }
+---Tells the ledger why money is about to change. The reason has category, amount and the details of save().
+---loose: the amount can differ (or is missing), so match any change of the right sign when nothing else fits.
+---"less" allows only a smaller change than the amount.
+function ledger.expect(reason)
+    reason.at = GetTime()
+    expected[#expected + 1] = reason
 end
 
--- Returns the reason a click gave for exactly this amount.
-local function takeExpected(amount)
+---Drops expected changes that will not come, for example a failed purchase.
+function ledger.unexpect(test)
     for i = #expected, 1, -1 do
-        if GetTime() - expected[i].at > EXPECT_WINDOW then table.remove(expected, i) end
+        if test(expected[i]) then table.remove(expected, i) end
     end
+end
+
+local function takeRange(first, last)
+    local taken = {}
+    for _ = first, last do taken[#taken + 1] = table.remove(expected, first) end
+    return taken
+end
+
+-- Returns the reasons that explain exactly this amount: one, or several in a row that arrived as one change.
+local function takeExpected(amount)
+    local now = GetTime()
+    ledger.unexpect(function(reason) return now - reason.at > EXPECT_WINDOW end)
     for i, reason in ipairs(expected) do
-        if reason.amount == amount then return table.remove(expected, i) end
+        if reason.amount == amount then return takeRange(i, i) end
     end
+    for first = 1, #expected do
+        local sum = 0
+        for last = first, #expected do
+            if not expected[last].amount then break end
+            sum = sum + expected[last].amount
+            if last > first and sum == amount then return takeRange(first, last) end
+        end
+    end
+    local found
+    for i, reason in ipairs(expected) do
+        if reason.loose and (reason.sign or reason.amount) * amount > 0
+            and (reason.loose ~= "less" or math.abs(amount) < math.abs(reason.amount)) then
+            if found then return end -- two candidates: do not guess
+            found = i
+        end
+    end
+    return found and takeRange(found, found)
 end
 
 local function classify(amount)
-    local now = GetTime()
-    local reason = takeExpected(amount)
-    if reason then return reason.category, reason.note end
-    if amount < 0 and cues.flights and now - cues.flights.at <= EXPECT_WINDOW then
+    if amount < 0 and cues.flights and GetTime() - cues.flights.at <= EXPECT_WINDOW then
         cues.flights = nil
         return "flights"
     end
@@ -124,13 +179,20 @@ local function moneyChanged()
     local sent = cues.sent
     if sent and -amount >= sent.money and GetTime() - sent.at <= EXPECT_WINDOW and openWindow() == "mail" then
         cues.sent = nil
-        save("transfer", -sent.money, sent.note, time())
-        if amount + sent.money ~= 0 then save("mail", amount + sent.money, "Postage", time()) end
+        save("transfer", -sent.money, time(), { note = sent.note })
+        if amount + sent.money ~= 0 then save("mail", amount + sent.money, time(), { note = "Postage" }) end
         return refresh()
     end
-    local category, note = classify(amount)
+    local reasons = takeExpected(amount)
+    if reasons then
+        for _, reason in ipairs(reasons) do
+            save(reason.category, #reasons == 1 and amount or reason.amount, time(), reason)
+        end
+        return refresh()
+    end
+    local category = classify(amount)
     if category then
-        save(category, amount, note, time())
+        save(category, amount, time())
         return refresh()
     end
     undecided[#undecided + 1] = { amount = amount, at = time(), clock = GetTime() }
@@ -175,14 +237,16 @@ local function takingMail(index)
     local header = U.pack(GetInboxHeaderInfo, index) or {}
     local sender, subject, money = header[3], header[4], header[5]
     if type(money) ~= "number" or money <= 0 then return end
-    local invoice = U.pack(GetInboxInvoiceInfo, index) or {}
-    if invoice[1] == "seller" then
-        expect("auction", money, invoice[2] and "Sold " .. invoice[2])
-    elseif isOwn(sender) then
-        expect("transfer", money, "From " .. sender)
-    else
-        expect("mail", money, subject or sender)
+    local reason = ledger.auctionMail(index, subject)
+    if not reason then
+        if isOwn(sender) then
+            reason = { category = "transfer", note = "From " .. sender }
+        else
+            reason = { category = "mail", note = subject or sender }
+        end
     end
+    reason.amount = money
+    ledger.expect(reason)
 end
 
 local function sendingMail(target)
@@ -194,78 +258,127 @@ end
 
 -- Events --------------------------------------------------------------------
 
-local function hook(name, fn)
-    if type(_G[name]) ~= "function" then return end
-    hooksecurefunc(name, function(...)
-        if active then pcall(fn, ...) end
+---Calls fn after a game function while the ledger is on. owner is the table that holds the function.
+function ledger.hook(owner, name, fn)
+    if type(owner) ~= "table" or type(owner[name]) ~= "function" then return end
+    hooksecurefunc(owner, name, function(...)
+        if not active then return end
+        local ok, err = pcall(fn, ...)
+        -- Saved, because the player would only see money without an item.
+        if not ok then book.errors[name] = tostring(err) end
     end)
 end
 
 local function installHooks()
     if hooked then return end
     hooked = true
-    hook("RepairAllItems", function(guildFunds)
+    ledger.hook(_G, "RepairAllItems", function(guildFunds)
         local cost = U.get(GetRepairAllCost)
-        if cost and cost > 0 and (not guildFunds or guildFunds == 0) then expect("repairs", -cost) end
+        if cost and cost > 0 and (not guildFunds or guildFunds == 0) then
+            ledger.expect({ category = "repairs", amount = -cost })
+        end
     end)
-    hook("TakeTaxiNode", function() cues.flights = { at = GetTime() } end)
-    hook("TakeInboxMoney", takingMail)
-    hook("AutoLootMailItem", takingMail)
-    hook("SendMail", sendingMail)
+    ledger.hook(_G, "TakeTaxiNode", function() cues.flights = { at = GetTime() } end)
+    ledger.hook(_G, "TakeInboxMoney", takingMail)
+    ledger.hook(_G, "AutoLootMailItem", takingMail)
+    ledger.hook(_G, "SendMail", sendingMail)
+    ledger.installItemHooks()
+end
+
+-- Handlers by event name; LedgerItems.lua adds its own.
+local events = {}
+ledger.events = events
+
+function events.PLAYER_MONEY()
+    if book.last then moneyChanged() else takeBaseline() end
+end
+
+function events.PLAYER_ENTERING_WORLD(login, reload)
+    -- Money might not be known yet when the feature starts at login.
+    if login or reload then takeBaseline() end
+    current = nil
+end
+
+function events.PLAYER_LOGOUT()
+    decide(true)
+end
+
+function events.QUEST_TURNED_IN(questID)
+    cues.quests = { at = GetTime(), note = C_QuestLog and U.get(C_QuestLog.GetTitleForQuestID, questID) }
+end
+
+local function looted()
+    cues.loot = { at = GetTime() }
+end
+events.CHAT_MSG_MONEY, events.LOOT_READY = looted, looted
+
+for show, window in pairs(WINDOWS) do
+    events[show] = function() current, closedAt = window, nil end
+    events[window[3]] = function()
+        if current == window and not closedAt then closedAt = GetTime() end
+    end
 end
 
 local frame = CreateFrame("Frame")
-frame:SetScript("OnEvent", function(_, event, ...)
-    if event == "PLAYER_MONEY" then
-        if book.last then moneyChanged() else takeBaseline() end
-    elseif event == "PLAYER_ENTERING_WORLD" then
-        -- Money might not be known yet when the feature starts at login.
-        local login, reload = ...
-        if login or reload then takeBaseline() end
-        current = nil
-    elseif event == "PLAYER_LOGOUT" then
-        decide(true)
-    elseif event == "QUEST_TURNED_IN" then
-        local title = C_QuestLog and U.get(C_QuestLog.GetTitleForQuestID, (...))
-        cues.quests = { at = GetTime(), note = title }
-    elseif event == "CHAT_MSG_MONEY" or event == "LOOT_READY" then
-        cues.loot = { at = GetTime() }
-    elseif WINDOWS[event] then
-        current, closedAt = WINDOWS[event], nil
-    elseif CLOSES[event] == current and not closedAt then
-        closedAt = GetTime()
+frame:SetScript("OnEvent", function(_, event, ...) events[event](...) end)
+
+local function registerEvents()
+    for event in pairs(events) do
+        -- Unknown event names raise errors on this client.
+        if event:find("^UNIT_") then
+            pcall(frame.RegisterUnitEvent, frame, event, "player")
+        else
+            pcall(frame.RegisterEvent, frame, event)
+        end
     end
-end)
+end
 
 -- Reports -------------------------------------------------------------------
 
 local PERIODS = { { 1, "Today" }, { 7, "7 days" }, { 30, "30 days" }, { nil, "All" } }
 
+-- Returns the last `days` calendar days as a set, or nil for all.
+local function daySet(days)
+    if not days then return end
+    local set = {}
+    -- Counting back from noon keeps clock changes from skipping a day.
+    local now = date("*t")
+    for i = 0, days - 1 do
+        set[day(time({ year = now.year, month = now.month, day = now.day - i, hour = 12 }))] = true
+    end
+    return set
+end
+
+---Calls fn(saved, date, content) for each day of one of the saved tables, for this character or for all.
+function ledger.eachDay(name, days, everyone, fn)
+    local wanted = daySet(days)
+    for _, record in pairs(RosettaDB.characters) do
+        local saved = record.ledger
+        if saved and saved[name] and (everyone or saved == book) then
+            for date, content in pairs(saved[name]) do
+                if not wanted or wanted[date] then fn(saved, date, content) end
+            end
+        end
+    end
+end
+
 ---Adds up the last `days` calendar days (all of them when nil) for this character or for all.
 function ledger.report(days, everyone)
     local report = { totals = {}, entries = {}, net = 0, untracked = 0 }
-    local wanted
-    if days then
-        wanted = {}
-        -- Counting back from noon keeps clock changes from skipping a day.
-        local now = date("*t")
-        for i = 0, days - 1 do
-            wanted[day(time({ year = now.year, month = now.month, day = now.day - i, hour = 12 }))] = true
+    ledger.eachDay("days", days, everyone, function(_, _, categories)
+        for category, sums in pairs(categories) do
+            local totals = report.totals[category] or { 0, 0 }
+            report.totals[category] = totals
+            totals[1], totals[2] = totals[1] + sums[1], totals[2] + sums[2]
+            -- Moving gold between the player's own characters is neither profit nor loss.
+            if category ~= "transfer" then report.net = report.net + sums[1] - sums[2] end
         end
-    end
+    end)
+    local wanted = daySet(days)
     for _, record in pairs(RosettaDB.characters) do
         local saved = record.ledger
         if saved and (everyone or saved == book) then
             report.untracked = report.untracked + saved.untracked
-            for key, categories in pairs(saved.days) do
-                for category, sums in pairs(not wanted and categories or wanted[key] and categories or {}) do
-                    local totals = report.totals[category] or { 0, 0 }
-                    report.totals[category] = totals
-                    totals[1], totals[2] = totals[1] + sums[1], totals[2] + sums[2]
-                    -- Moving gold between the player's own characters is neither profit nor loss.
-                    if category ~= "transfer" then report.net = report.net + sums[1] - sums[2] end
-                end
-            end
             for i, entry in ipairs(saved.entries) do
                 if not wanted or wanted[day(entry[1])] then
                     report.entries[#report.entries + 1] = { entry = entry, order = i, name = saved.name }
@@ -365,6 +478,9 @@ local function draw()
         row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
         local item = report.entries[i]
         local at, category, amount, note = item.entry[1], item.entry[2], item.entry[3], item.entry[4]
+        if item.entry[5] then
+            note = (item.entry[6] and item.entry[6] .. " x " or "") .. ledger.itemName(item.entry[5])
+        end
         if everyone then note = (item.name or "?") .. (note and ": " .. note or "") end
         fill(row, GREY .. date("%m-%d %H:%M", at) .. "|r", NAMES[category] or category, note or "",
             signed(amount, category == "transfer"))
@@ -420,9 +536,9 @@ local function createWindow()
     window:SetScript("OnHide", finishDrag)
 end
 
-function ns.ledgerCommand()
+local function ledgerCommand()
     if not active then
-        print("|cff33ff99Rosetta|r Turn on \"Ledger\" in /rosetta features first.")
+        print("|cff33ff99Rosetta|r Turn on \"Ledger\" in /rs features first.")
         return
     end
     if not window then createWindow() end
@@ -431,27 +547,22 @@ function ns.ledgerCommand()
     draw()
 end
 
+ns.addCommand("ledger", "", "shows where gold comes from and goes.", ledgerCommand)
+
 ns.Features.register({
     key = "ledger",
     name = "Ledger",
-    description = "Records where this character's gold comes from and goes: auctions, vendors, repairs, training, mail, "
-        .. "quests, loot, flights and trades. /rosetta ledger opens it.",
+    description = "Records where this character's gold comes from and goes, what you pay and get for each item, and what "
+        .. "you craft. /rs ledger opens it.",
     enable = function()
         book = ns.record.ledger or { untracked = 0, days = {}, entries = {} }
         ns.record.ledger = book
         book.name = fullName() or book.name
         cues, expected, undecided, current = {}, {}, {}, nil
+        ledger.openItems(book)
         takeBaseline()
         installHooks()
-        for _, event in ipairs({ "PLAYER_MONEY", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT" }) do frame:RegisterEvent(event) end
-        -- Unknown event names raise errors on this client.
-        for _, event in ipairs({ "QUEST_TURNED_IN", "CHAT_MSG_MONEY", "LOOT_READY" }) do
-            pcall(frame.RegisterEvent, frame, event)
-        end
-        for show, info in pairs(WINDOWS) do
-            pcall(frame.RegisterEvent, frame, show)
-            pcall(frame.RegisterEvent, frame, info[3])
-        end
+        registerEvents()
         active = true
     end,
     disable = function()

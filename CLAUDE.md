@@ -25,7 +25,7 @@ World of Warcraft: Forever (flavor `wowf`) launched in November 2026. It runs Cl
 - `/reload` picks up every addon change on Forever, new addon folders included; no client restart is needed.
 - Edit SavedVariables only while WoW is closed on every game computer. WoW rewrites them on exit, which overwrites the edit and can leave a `*.sync-conflict-*` file.
 - `tools/sv_to_json.py` converts a SavedVariables file to JSON for reading.
-- `tools/journey_summary.py ROSETTA_LUA CHARACTER` prints a character's journey `summary` for a character key or name prefix (e.g. `Lancet`); `--latest` picks the most recent export. Paste it into the atlas, or run `/rosetta export` in game.
+- `tools/journey_summary.py ROSETTA_LUA CHARACTER` prints a character's journey `summary` for a character key or name prefix (e.g. `Lancet`); `--latest` picks the most recent export. Paste it into the atlas, or run `/rs export` in game.
 - Rosetta keys characters by `UnitName-NormalizedRealm`; Syndicator uses `Name Realm-RP`.
 - Purchased RestedXP guides are stored compressed in the account `RXPGuides.lua`; read them through Rosetta's `guide` section instead.
 - RestedXP current guide and step: `RXPCData.currentGuideName` / `currentStep` in the per-character `RXPGuides.lua`.

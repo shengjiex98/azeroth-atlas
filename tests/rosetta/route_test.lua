@@ -1,5 +1,5 @@
 local function addon(record)
-    local ns = { record = record }
+    local ns = { record = record, addCommand = function() end }
     for _, file in ipairs({ "Util", "Route" }) do
         assert(loadfile("Interface/AddOns/Rosetta/" .. file .. ".lua"))("Rosetta", ns)
     end
@@ -319,11 +319,11 @@ RosettaDB, UISpecialFrames, SlashCmdList = {}, {}, {}
 UIParent = CreateFrame("Frame")
 local function loadWindow(namespace)
     namespace.collectors = {}
-    for _, file in ipairs({ "Core", "Notes" }) do
+    for _, file in ipairs({ "Commands", "Core", "Notes" }) do
         assert(loadfile("Interface/AddOns/Rosetta/" .. file .. ".lua"))("Rosetta", namespace)
     end
-    assert(SLASH_ROSETTAROUTE1 == "/rr")
-    return SlashCmdList.ROSETTAROUTE
+    namespace.addCommand("route", "", "", namespace.routeCommand)
+    return function(args) SlashCmdList.ROSETTA("route " .. args) end
 end
 local rr = loadWindow(ns)
 rr("clear")

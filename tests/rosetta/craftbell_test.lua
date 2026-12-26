@@ -73,7 +73,7 @@ function PlaySound(sound, channel)
     rings = rings + 1
 end
 function FlashClientIcon() flashes = flashes + 1 end
-C_AddOns = {}
+C_AddOns, SlashCmdList = {}, {}
 local realPrint = print
 function print(text) said[#said + 1] = text end
 
@@ -81,7 +81,7 @@ local ns, F, bell
 local function newSession(on)
     now, timers, cast, rings, flashes, said = 0, {}, nil, 0, 0, {}
     ns = {}
-    for _, file in ipairs({ "Features.lua", "Features/CraftBell.lua" }) do
+    for _, file in ipairs({ "Commands.lua", "Features.lua", "Features/CraftBell.lua" }) do
         assert(loadfile(ADDON_PATH .. file))("Rosetta", ns)
     end
     F = ns.Features
@@ -248,7 +248,7 @@ advance(20)
 eq(rings, 1, "turning it off stops the remaining rings")
 
 newSession(false)
-ns.testCraftBell()
+SlashCmdList.ROSETTA("bell test")
 rang("test", "sound test while off")
 
 realPrint("craftbell tests passed")

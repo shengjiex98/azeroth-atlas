@@ -108,9 +108,9 @@ local function createWindow()
     end)
 end
 
-function ns.shoppingCommand()
+local function shoppingCommand()
     if not active then
-        print("|cff33ff99Rosetta|r Turn on \"Shopping plan -> CraftProfit\" in /rosetta features first.")
+        print("|cff33ff99Rosetta|r Turn on \"Shopping plan -> CraftProfit\" in /rs features first.")
         return
     end
     if not window then createWindow() end
@@ -120,10 +120,12 @@ function ns.shoppingCommand()
     edit:SetFocus()
 end
 
+ns.addCommand("shop", "", "opens a box that sends a list of materials to CraftProfit.", shoppingCommand)
+
 ns.Features.register({
     key = "shoppingPlan",
     name = "Shopping plan -> CraftProfit",
-    description = "/rosetta shop opens a box for a crafting plan's materials and puts them on CraftProfit's shopping "
+    description = "/rs shop opens a box for a crafting plan's materials and puts them on CraftProfit's shopping "
         .. "list. Recipes you added there yourself stay. Turning this off takes the plan off the list.",
     requires = { "CraftProfit" },
     enable = function()

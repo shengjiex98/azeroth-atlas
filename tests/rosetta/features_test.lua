@@ -62,7 +62,7 @@ Settings = {
 }
 
 local function newSession(...)
-    local ns = { settingsCategory = {} }
+    local ns = { settingsCategory = {}, addCommand = function() end }
     for _, file in ipairs({ "Features.lua", ... }) do assert(loadfile(ADDON_PATH .. file))("Rosetta", ns) end
     return ns, ns.Features
 end

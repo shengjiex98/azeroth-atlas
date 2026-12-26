@@ -35,7 +35,7 @@ with the finisher's location when available. Rosetta marks those turn-ins as
 backfilled and leaves their timestamps empty. The route comes from recorded zone
 visits and zones inferred from backfilled turn-ins.
 
-`/rosetta export` produces a compact [journey summary](../Interface/AddOns/Rosetta/SUMMARY.md).
+`/rs export` produces a compact [journey summary](../Interface/AddOns/Rosetta/SUMMARY.md).
 A pasted summary or a summary in the URL fragment is the sole source of a
 character's journey in the atlas. `atlas/journey.js` decodes it and builds the
 layer in the browser. `atlas/app.js` stores imported summaries per character in

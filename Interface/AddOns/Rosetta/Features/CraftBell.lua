@@ -85,16 +85,14 @@ frame:SetScript("OnEvent", function(_, event, ...)
     end
 end)
 
-function ns.testCraftBell()
-    alert("this is a test.")
-end
+ns.addCommand("bell", "test", "plays the Craft Bell alert.", function() alert("this is a test.") end)
 
 ns.Features.register({
     key = "craftBell",
     name = "Craft Bell",
     description = "Rings three times and flashes the taskbar icon when crafting stops for any reason, or when the "
         .. "game starts to log you out while you craft. Runs under 10 seconds stay silent. "
-        .. "/rosetta bell test plays the alert.",
+        .. "/rs bell test plays the alert.",
     enable = function()
         frame:RegisterEvent("UI_ERROR_MESSAGE")
         -- Unknown event names raise errors on this client.

@@ -592,7 +592,7 @@ function ns.routeCommand(args)
     if value or command == "opacity" then
         local n = tonumber(value)
         if n and n == n then return setOpacity(n) end
-        return print("Usage: /rr opacity 0-100")
+        return print("Usage: /rs route opacity 0-100")
     end
     if not frame then createWindow() end
     if frame:IsShown() then
@@ -602,3 +602,5 @@ function ns.routeCommand(args)
         refresh()
     end
 end
+
+ns.addCommand("route", "[next | prev | clear | lock | details | opacity N]", "opens the route window or controls it.", ns.routeCommand)

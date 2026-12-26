@@ -169,3 +169,5 @@ local category = ns.settingsCategory and Settings.RegisterCanvasLayoutSubcategor
 function ns.openFeatures()
     if category then Settings.OpenToCategory(category:GetID()) end
 end
+
+ns.addCommand("features", "", "opens the list of optional features.", ns.openFeatures)

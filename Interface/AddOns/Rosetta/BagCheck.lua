@@ -254,7 +254,7 @@ local function checkCity(recheck)
     local _, _, questCount = scan(true, false)
     if questCount == 0 then return end
     cityAnnounced = true
-    say(("%s: %d quest item%s can be deleted. /rosetta bag lists them.")
+    say(("%s: %d quest item%s can be deleted. /rs bag lists them.")
         :format(name, questCount, questCount == 1 and "" or "s"))
 end
 
@@ -383,7 +383,7 @@ local function keepCommand(link)
     local keep = keepList()
     if link ~= "" then
         local id = tonumber(link:match("|Hitem:(%d+)[:|]"))
-        if not id or id == 0 then return say("Use /rosetta bag keep <item link>.") end
+        if not id or id == 0 then return say("Use /rs bag keep <item link>.") end
         RosettaDB.bagKeep = keep
         keep[id] = not keep[id] or nil
         say((keep[id] and "Keeping " or "Removed from keep list: ") .. link .. ".")
@@ -417,7 +417,7 @@ function BagCheck.command(args)
     command = command:lower()
     if command == "keep" then return keepCommand(rest) end
     if command == "deposit" and rest == "" then return startDeposit() end
-    say("Use /rosetta bag, /rosetta bag keep or /rosetta bag deposit.")
+    say("Use /rs bag, /rs bag keep or /rs bag deposit.")
 end
 
 function BagCheck.onEvent(event)
@@ -429,3 +429,5 @@ function BagCheck.onEvent(event)
         deposit.stopped = "The bank closed."
     end
 end
+
+ns.addCommand("bag", "[keep <item link> | deposit]", "lists quest items to delete and items to bank.", BagCheck.command)
