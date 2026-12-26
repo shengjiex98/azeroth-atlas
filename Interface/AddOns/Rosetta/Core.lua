@@ -182,6 +182,7 @@ SlashCmdList.ROSETTA = function(msg)
     msg = strtrim(msg or ""):lower()
     if msg == "features" and ns.openFeatures then return ns.openFeatures() end
     if msg == "bell test" and ns.testCraftBell then return ns.testCraftBell() end
+    if msg == "shop" and ns.shoppingCommand then return ns.shoppingCommand() end
     if msg == "snap" then return snapshot() end
     if msg == "export" then return export() end
     local journalCommand = msg:match("^journal%s+(.+)$")

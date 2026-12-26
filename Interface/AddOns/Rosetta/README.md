@@ -1,6 +1,6 @@
 # Rosetta
 
-Version 1.11.0
+Version 1.12.0
 
 Exports the logged-in character's data to the account SavedVariables file
 `WTF/Account/<account>/SavedVariables/Rosetta.lua`, under `RosettaDB.characters["<Name>-<Realm>"]`.
@@ -95,6 +95,26 @@ starts while you craft. Runs under 10 seconds stay silent. It never crafts for y
 
 `/rosetta bell test` plays the alert, even while the feature is off. To hear it while
 another window is in front, turn on Sound in Background in the game's audio options.
+
+### Shopping plan -> CraftProfit
+
+`/rosetta shop` opens a box for a list of materials. Send puts them on CraftProfit's
+shopping list as one entry, "Plan: <name>", in place of the last plan. Recipes you added
+there yourself stay.
+
+```
+RSL1 Alchemy to 225
+765 56 # Silverleaf
+3371 149 vendor # Empty Vial
+```
+
+Each line is `itemID count`, with `vendor` for items a merchant sells; CraftProfit marks
+those and leaves them out of its auction searches. `#` starts a comment. A list holds up
+to 100 items.
+
+Give the full count the plan needs. CraftProfit subtracts what the current character has
+in bags, bank and mail, and lowers the rest as you buy. Leave out anything the plan crafts
+itself. Paste a new list after crafting, because used-up materials count as missing again.
 
 ## Route
 
