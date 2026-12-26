@@ -9,6 +9,7 @@ local run     -- { startedAt, stoppedAt, crafts, name, spellID, open } while cra
 local waiting -- timer that ends the run unless another craft starts
 local ringer  -- ticker for the remaining rings
 local lastError, lastErrorAt
+local lastAlert
 
 -- The client can hide some values from addons; treat those as missing.
 local function plain(v)
@@ -26,6 +27,8 @@ end
 
 local function alert(text)
     print("|cff33ff99Rosetta|r Craft Bell: " .. text)
+    lastAlert = date("%H:%M") .. "  " .. text
+    ns.Window.refresh("craftBell")
     if FlashClientIcon then FlashClientIcon() end
     cancel(ringer)
     ring()
@@ -44,6 +47,7 @@ local function endRun()
     if not run or crafting then return end
     local ended = run
     run = nil
+    ns.Window.refresh("craftBell")
     if ended.stoppedAt - ended.startedAt < MIN_RUN then return end
     local text = ("crafting stopped after %d x %s."):format(ended.crafts, ended.name or "craft")
     if lastError and lastErrorAt >= ended.stoppedAt - 1 then
@@ -58,6 +62,7 @@ local function onCastStart(spellID)
     cancel(waiting)
     run = run or { startedAt = GetTime(), crafts = 0 }
     run.name, run.spellID, run.open = name, spellID, true
+    ns.Window.refresh("craftBell")
 end
 
 local function onCastEnd(event, spellID)
@@ -85,7 +90,13 @@ frame:SetScript("OnEvent", function(_, event, ...)
     end
 end)
 
-ns.addCommand("bell", "test", "plays the Craft Bell alert.", function() alert("this is a test.") end)
+local function test()
+    alert("this is a test.")
+end
+
+ns.addCommand("bell", "[test]", "opens Craft Bell, or plays its alert.", function(args)
+    if args:lower():find("test", 1, true) then test() else ns.Window.toggle("craftBell") end
+end)
 
 ns.Features.register({
     key = "craftBell",
@@ -93,6 +104,28 @@ ns.Features.register({
     description = "Rings three times and flashes the taskbar icon when crafting stops for any reason, or when the "
         .. "game starts to log you out while you craft. Runs under 10 seconds stay silent. "
         .. "/rs bell test plays the alert.",
+    tab = {
+        icon = "INV_Misc_Bell_01",
+        build = function(page)
+            local UI = ns.UI
+            local button = UI.button(page, "Test the alert", test)
+            button:SetPoint("TOPRIGHT")
+            page.status = UI.text(page, "normal")
+            UI.across(page.status, -42)
+            page.last = UI.text(page, "small", "dim")
+            UI.across(page.last, -64)
+            local about = UI.text(page, "small", "dim")
+            UI.across(about, -96)
+            about:SetSpacing(4)
+            about:SetText("Rings three times and flashes the taskbar icon when a run of at least 10 seconds of crafting "
+                .. "stops.\nTo hear it while another window is in front, turn on Sound in Background in the game's audio "
+                .. "options.")
+        end,
+        refresh = function(page)
+            page.status:SetText(run and "Crafting " .. (run.name or "") or "Waiting for you to craft")
+            page.last:SetText("Last alert: " .. (lastAlert or "none since login or /reload"))
+        end,
+    },
     enable = function()
         frame:RegisterEvent("UI_ERROR_MESSAGE")
         -- Unknown event names raise errors on this client.

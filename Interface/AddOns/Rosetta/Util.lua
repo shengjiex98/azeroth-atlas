@@ -41,6 +41,14 @@ function U.pack(fn, ...)
     return packResults(pcall(fn, ...))
 end
 
+---Returns whether the text contains every word of the query. Both must be lower case.
+function U.matches(text, query)
+    for word in query:gmatch("%S+") do
+        if not text:find(word, 1, true) then return false end
+    end
+    return true
+end
+
 ---Copies scalar fields of a table. Nested tables are copied up to `depth` levels.
 ---Functions, userdata, frames, and secret values are skipped so the result is safe to save.
 function U.copy(t, depth)

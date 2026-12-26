@@ -84,9 +84,10 @@ local function login(key, amount, on)
     RosettaDB.characters[key] = RosettaDB.characters[key] or {}
     ns = {
         record = RosettaDB.characters[key],
-        createTextWindow = function() return CreateFrame("Frame"), function() end end,
+        UI = { DIM = "<", RED = "-<", GREEN = "+<" },
+        Window = dofile("tests/rosetta/window_stub.lua"),
     }
-    for _, file in ipairs({ "Util.lua", "Commands.lua", "Features.lua", "Features/Ledger.lua", "Features/LedgerItems.lua" }) do
+    for _, file in ipairs({ "Util.lua", "Commands.lua", "Features.lua", "Features/LedgerTab.lua", "Features/Ledger.lua", "Features/LedgerItems.lua" }) do
         assert(loadfile(ADDON_PATH .. file))("Rosetta", ns)
     end
     F, frame = ns.Features, made[1]
@@ -324,7 +325,7 @@ advance(5)
 balanced()
 MerchantFrame.shown = false
 
--- Window --------------------------------------------------------------------
+-- Text ----------------------------------------------------------------------
 
 local GOLD, SILVER, COPPER = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t",
     "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t", "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t"
@@ -336,34 +337,13 @@ player = { "Uther", "" }
 login("Uther-1", 100000)
 enterWorld(true)
 eq(book().name, "Uther", "no surname")
-SlashCmdList.ROSETTA("ledger")
-local function shown(text)
-    for _, o in ipairs(made) do
-        if o.kind == "FontString" and o.text and o.text:find(text, 1, true) then return o end
-    end
-end
-assert(shown("Nothing recorded in this period yet."), "empty")
+eq(ns.ledger.signed(-20000), "-<-2" .. GOLD .. "|r", "a loss is red with a minus")
+eq(ns.ledger.signed(10000), "+<+1" .. GOLD .. "|r", "a gain is green with a plus")
+eq(ns.ledger.signed(0), "<0" .. COPPER .. "|r", "zero is grey")
+eq(ns.ledger.signed(-500, true), "<-5" .. SILVER .. "|r", "neutral")
+local before = #ns.Window.calls
 open("MERCHANT_SHOW", MerchantFrame)
 pay(-20000)
-assert(shown("|cffff5555-2" .. GOLD .. "|r"), "a loss is red with a minus, drawn at once")
-pay(30000)
-assert(shown("|cff33ff66+1" .. GOLD .. "|r"), "a gain is green with a plus")
-pay(-10000)
-assert(shown("|cff9d9d9d0" .. COPPER .. "|r"), "zero is grey")
-for _, o in ipairs(made) do
-    if o.text == "This character" then
-        o.scripts.OnClick()
-        eq(o.text, "All characters", "character switch")
-        break
-    end
-end
-assert(shown("Transfer"), "other characters' rows")
-for _, o in ipairs(made) do
-    if o.text == "All" then o.scripts.OnClick(); eq(o.enabled, false, "chosen period") end
-end
-assert(shown("Changed while the ledger was off"), "untracked note")
-F.set(feature, false)
-SlashCmdList.ROSETTA("ledger")
-assert(said[#said]:find("/rs features", 1, true), "says how to turn it on")
+eq(ns.Window.calls[before + 1], "refresh ledger", "a change updates the tab at once")
 
 realPrint("ledger tests passed")

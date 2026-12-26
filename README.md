@@ -29,11 +29,11 @@ chapter you reached and keeps unplayed ones behind **Read ahead**.
 
 | Command | What it does |
 | --- | --- |
-| `/rs` or `/rosetta` | Opens the addon info page and shows export status. |
+| `/rs` or `/rosetta` | Opens the Rosetta window: a tab per feature, plugins, and a search. |
 | `/rs snap` | Rebuilds the character snapshot and prints timing and errors. |
-| `/rs export` | Opens the journey summary for copying (or bind a key under Key Bindings > AddOns > Rosetta); Ctrl+C (Cmd+C on a Mac) copies it and closes the window. |
+| `/rs export` | Opens the window with the journey summary selected for copying (or bind a key under Key Bindings > AddOns > Rosetta); Ctrl+C (Cmd+C on a Mac) copies it and closes the window. |
 | `/rs journal off` or `/rs journal on` | Pauses or resumes journey recording. |
-| `/rs journal status` or `/rs journal` | Shows the journal status. |
+| `/rs journal` | Opens the Journal tab, which shows the journal status. |
 
 For details on SavedVariables, backfill, and snapshot sections, see the
 [Rosetta README](Interface/AddOns/Rosetta/README.md).

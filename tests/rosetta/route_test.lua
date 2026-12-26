@@ -1,5 +1,5 @@
 local function addon(record)
-    local ns = { record = record, addCommand = function() end }
+    local ns = { record = record, addCommand = function() end, Window = dofile("tests/rosetta/window_stub.lua") }
     for _, file in ipairs({ "Util", "Route" }) do
         assert(loadfile("Interface/AddOns/Rosetta/" .. file .. ".lua"))("Rosetta", ns)
     end
@@ -241,192 +241,137 @@ ns.routeCommand("next")
 assert(record.route.current == 2)
 ns.routeCommand("next")
 assert(record.route.current == 3)
--- Exercise the actual paste, row click and button callbacks with lightweight widgets.
-local buttons, rows, editor, window = {}, {}
-local grip, title, list, box, ctrl, legacy
-local wheelCount, layouts = 0, 0
+-- The tracker and the Route tab.
+local ui = dofile("tests/rosetta/wow_ui.lua")
+local createFrame, legacy = CreateFrame, false
+function CreateFrame(...)
+    local frame = createFrame(...)
+    if legacy then
+        frame.SetResizeBounds = function() error("unsupported") end
+        frame.SetMinResize = function(self, w, h) self.bounds = { w, h } end
+        frame.SetMaxResize = function(self, w, h) self.bounds[3], self.bounds[4] = w, h end
+    end
+    return frame
+end
+local ctrl = false
 function IsControlKeyDown() return ctrl end
-local widget = {}
-function widget:GetScript(name) return self.scripts[name] end
-function widget:HookScript(name, fn)
-    local original = self:GetScript(name)
-    self:SetScript(name, function(...)
-        if original then original(...) end
-        fn(...)
-    end)
-end
-function widget:SetSize(w, h)
-    self.width, self.height = w, h
-    if self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, w, h) end
-end
-function widget:SetWidth(w)
-    self.width = w
-    if self == editor then layouts = layouts + 1 end
-end
-function widget:GetWidth() return self.width end
-function widget:SetResizeBounds(a, b, c, d)
-    if legacy then error("unsupported") end
-    self.bounds = { a, b, c, d }
-end
-function widget:SetMinResize(w, h) self.bounds = { w, h } end
-function widget:SetMaxResize(w, h) self.bounds[3], self.bounds[4] = w, h end
-function widget:SetMovable(value) self.movable = value end
-function widget:SetResizable(value) self.resizable = value end
-function widget:RegisterForDrag(mouse) self.drag = mouse or false end
-function widget:StartSizing(edge) self.sizing = edge end
-function widget:StopMovingOrSizing() self.sizing = false end
-function widget:GetCenter() return 100, 100 end
-function widget:SetBackdropColor(_, _, _, alpha) self.background = alpha end
-function widget:SetAlpha(alpha) self.alpha = alpha end
-function widget:SetScript(name, fn) self.scripts[name] = fn end
-function widget:SetText(value)
-    self.text = value
-    if self.kind == "Button" then buttons[value] = self.scripts end
-end
-function widget:GetText() return self.text end
-function widget:GetName() return self.name end
-function widget:Show() self.visible = true end
-function widget:Hide() self.visible = false end
-function widget:IsShown() return self.visible end
-function widget:SetHeight(value) self.height = value end
-function widget:GetHeight() return self.height end
-function widget:GetStringHeight() return 14 end
-function widget:GetVerticalScrollRange() return 100 end
-function widget:SetVerticalScroll(value) self.scroll = value end
-function widget:CreateFontString()
-    local font = CreateFrame("FontString")
-    if self == window then title = font end
-    return font
-end
-local function noop() end
-local methods = { __index = function(_, key) return widget[key] or noop end }
-function CreateFrame(kind, name, parent, template)
-    local w = setmetatable({ name = name, kind = kind, scripts = {}, alpha = 1 }, methods)
-    if kind == "ScrollFrame" then
-        if name == "RosettaRouteListScrollFrame" then list = w else box = w end
-        w:SetScript("OnMouseWheel", function(self, delta)
-            assert(self == w)
-            wheelCount = wheelCount + delta
-        end)
+local area
+local function session(route)
+    if RosettaRouteFrame then RosettaRouteFrame:Hide() end
+    RosettaRouteFrame = nil
+    ns = { record = route or {}, addCommand = function() end, Window = dofile("tests/rosetta/window_stub.lua") }
+    for _, file in ipairs({ "Util", "UI", "Route" }) do
+        assert(loadfile("Interface/AddOns/Rosetta/" .. file .. ".lua"))("Rosetta", ns)
     end
-    if kind == "Button" and parent == window and not template then grip = w return w end
-    if kind == "Button" and not template then rows[#rows + 1] = w end
-    if kind == "EditBox" then editor = w end
-    if name == "RosettaRouteFrame" then window = w end
-    return w
+    local page, tab = CreateFrame("Frame", nil, UIParent), ns.Window.tabs.route
+    page:SetSize(690, 480)
+    page:SetPoint("TOPLEFT")
+    tab.build(page)
+    tab.refresh(page)
+    ns.Window.refresh = function() tab.refresh(page) end
+    area = page.area.edit
+    return page
 end
-RosettaDB, UISpecialFrames, SlashCmdList = {}, {}, {}
-UIParent = CreateFrame("Frame")
-local function loadWindow(namespace)
-    namespace.collectors = {}
-    for _, file in ipairs({ "Commands", "Core", "Notes" }) do
-        assert(loadfile("Interface/AddOns/Rosetta/" .. file .. ".lua"))("Rosetta", namespace)
-    end
-    namespace.addCommand("route", "", "", namespace.routeCommand)
-    return function(args) SlashCmdList.ROSETTA("route " .. args) end
+local function track() ns.routeCommand("track") ui.settle() end
+local function rowsOf()
+    local rows = {}
+    ui.each(RosettaRouteFrame, function(r) if r.description then rows[#rows + 1] = r end end)
+    return rows
 end
-local rr = loadWindow(ns)
-rr("clear")
-rr("")
-assert(window.background == 0.95 and window.alpha == 1)
-assert(table.concat(window.bounds, ",") == "260,160,1000,900")
-assert(window.movable and window.resizable and grip.visible)
-assert(window:IsShown())
+local function command(text) ns.routeCommand(text) ui.settle() end
+
+RosettaDB = {}
+local page = session()
+track()
+assert(ns.Window.last() == "open route", "no route yet: opens the tab")
+assert(not page.track.enabled and not page.next.enabled and page.status.text == "No route loaded")
+area:SetText("oops")
+ui.button("Load", page):Click()
+assert(page.message.text:find("Not a Rosetta route", 1, true) and area.text == "oops")
 local guide = "RSR1 Test\n- | First\n> First hint\n- | Second\n> Second hint"
-editor:SetText(guide)
-buttons.Load.OnClick()
-assert(buttons["Details: current"] and rows[1].description.visible and not rows[2].description.visible)
+area:SetText(guide)
+ui.button("Load", page):Click()
+ui.settle()
+local window = RosettaRouteFrame
+assert(window.shown and area.text == "" and page.message.text == "")
+assert(window.movable and window.resizable and window.grip.shown)
+assert(table.concat(window.bounds, ",") == "260,160,1000,900")
+local rows = rowsOf()
+assert(rows[1].description.shown and not rows[2].description.shown)
 assert(rows[1].description.text == "First hint" and rows[1].label.text == "1. First")
-assert(rows[1].height > rows[2].height and chat[#chat] == "Rosetta route 1/2: First")
-grip.scripts.OnMouseDown(grip, "LeftButton")
+assert(rows[1].h > rows[2].h and chat[#chat] == "Rosetta route 1/2: First")
+
+window.grip.scripts.OnMouseDown(window.grip, "LeftButton")
 assert(window.sizing == "BOTTOMRIGHT")
-local before = layouts
-window:SetSize(1000, 900)
 window:SetSize(260, 160)
-assert(before == layouts)
-window.scripts.OnUpdate(window)
-assert(not window.scripts.OnUpdate and layouts == before + 1)
-assert(editor.width == 216 and title.width == 60 and rows[1].description.width == 206)
-assert(rows[1].width == 216 and rows[1].label.width == 206)
+ui.settle()
+assert(rows[1].w == 260 - 20 - ns.UI.BAR, "rows follow the width")
+window.grip.scripts.OnMouseUp(window.grip)
+assert(not window.sizing and type(RosettaDB.routePosition.x) == "number")
 assert(RosettaDB.routeSize.w == 260 and RosettaDB.routeSize.h == 160)
-grip.scripts.OnMouseUp(grip)
-assert(not window.sizing and RosettaDB.routePosition.x == 0)
-rr("lock")
-assert(RosettaDB.routeLocked and not window.movable and not window.resizable)
-assert(not window.drag and not grip.visible)
-grip.scripts.OnMouseDown(grip, "LeftButton")
-assert(not window.sizing)
+command("lock")
+assert(RosettaDB.routeLocked and not window.movable and not window.resizable and not window.drag and not window.grip.shown)
+
+local list = rows[1].parent.parent
 list.scripts.OnMouseWheel(list, 1)
-assert(wheelCount == 1 and window.background == 0.95)
+assert(RosettaDB.routeOpacity == 95, "the wheel alone scrolls")
 ctrl = true
 list.scripts.OnMouseWheel(list, 1)
-assert(wheelCount == 1 and window.background == 1)
+assert(RosettaDB.routeOpacity == 100)
 window.scripts.OnMouseWheel(window, -1)
-assert(RosettaDB.routeOpacity == 90 and window.background == 0.9)
-rr("opacity -5")
-assert(window.background == 0 and window.alpha == 1 and rows[1].alpha == 1)
-SlashCmdList.ROSETTA("route opacity 110")
-assert(window.background == 1)
-rr("next")
-assert(record.route.current == 2)
-assert(not rows[1].description.visible and rows[2].description.visible)
-assert(rows[2].description.text == "Second hint" and list.scroll == 24)
-rr("details")
-assert(RosettaDB.routeDetails == "all" and rows[1].description.visible and rows[2].description.visible)
-assert(list.scroll == rows[1].height and list.scroll > 24)
-buttons["Details: all"].OnClick()
-assert(RosettaDB.routeDetails == "current" and not rows[1].description.visible and list.scroll == 24)
-buttons["Details: 1"].OnClick()
-assert(RosettaDB.routeDetails == "all")
-rr("prev")
-assert(record.route.current == 1)
-buttons.Next.OnClick()
-assert(record.route.current == 2 and record.route.skipped[1])
-rows[1].scripts.OnClick()
-assert(record.route.current == 1 and not record.route.skipped[1])
-buttons.Unlock.OnClick()
-assert(not RosettaDB.routeLocked and grip.visible and window.drag == "LeftButton")
-buttons.Lock.OnClick()
-buttons.New.OnClick()
-box.scripts.OnMouseWheel(box, -1)
-assert(wheelCount == 1 and window.background == 0.9)
-editor.scripts.OnMouseWheel(editor, -1)
-assert(wheelCount == 1 and window.background == 0.8)
+assert(RosettaDB.routeOpacity == 90 and page.opacity.text == "Tracker background 90%")
 ctrl = false
-editor.scripts.OnMouseWheel(editor, -1)
-assert(wheelCount == 0 and window.background == 0.8)
-assert(editor:GetText() == "")
-editor:SetText("oops")
-buttons.Load.OnClick()
-assert(record.route.title == "Test")
-editor:SetText("RSR1 Replacement\n- || Third")
-buttons.Load.OnClick()
-assert(record.route.title == "Replacement")
-assert(not rows[1].description.visible)
-buttons.Clear.OnClick()
-assert(not record.route)
-ns.routeCommand("")
-assert(not window:IsShown())
--- Simulate a fresh session with the same account settings.
-legacy = true
-local restored = addon({})
-rr = loadWindow(restored)
-rows = {}
-assert(restored.route.load(guide))
-rr("")
-assert(rows[1].description.visible and rows[2].description.visible)
-RosettaDB.routeDetails = "invalid"
-rr("next")
-assert(not rows[1].description.visible and rows[2].description.visible)
-assert(window.width == 260 and window.height == 160 and editor.width == 216)
+command("opacity -5")
+assert(RosettaDB.routeOpacity == 0)
+command("opacity 110")
+assert(RosettaDB.routeOpacity == 100)
+command("opacity x")
+assert(chat[#chat]:find("Usage", 1, true) and RosettaDB.routeOpacity == 100)
+
+command("next")
+assert(ns.record.route.current == 2 and page.status.text:find("step 2/2", 1, true))
+assert(not rows[1].description.shown and rows[2].description.shown and rows[2].chosen.shown)
+command("details")
+assert(RosettaDB.routeDetails == "all" and rows[1].description.shown and rows[2].description.shown)
+ui.button("All details", window):Click()
+assert(RosettaDB.routeDetails == "current" and not rows[1].description.shown)
+command("prev")
+assert(ns.record.route.current == 1)
+ui.button("Next", window):Click()
+assert(ns.record.route.current == 2 and ns.record.route.skipped[1])
+rows[1]:Click()
+assert(ns.record.route.current == 1 and not ns.record.route.skipped[1])
+ui.button("Unlock", window):Click()
+assert(not RosettaDB.routeLocked and window.grip.shown and window.drag == "LeftButton")
+track()
+assert(not window.shown)
+track()
+assert(window.shown)
+area:SetText("RSR1 Replacement\n- || Third")
+ui.button("Load", page):Click()
+assert(ns.record.route.title == "Replacement")
+ui.button("Clear", page):Click()
+assert(not ns.record.route and not window.shown)
+command("")
+assert(ns.Window.last() == "toggle route")
+
+-- A fresh session with the same account settings, on a client without SetResizeBounds.
+legacy, RosettaDB.routeLocked, RosettaDB.routeDetails = true, true, "invalid"
+page = session()
+area:SetText(guide)
+ui.button("Load", page):Click()
+ui.settle()
+window, rows = RosettaRouteFrame, rowsOf()
+assert(rows[1].description.shown and not rows[2].description.shown, "bad saved value means current")
+assert(window.w == 260 and window.h == 160 and not window.movable and not window.grip.shown)
 assert(table.concat(window.bounds, ",") == "260,160,1000,900")
-assert(not window.movable and not grip.visible and window.background == 0.8)
 for _, size in ipairs({ {259, 160}, {260, 159}, {1001, 900}, {1000, 901},
     {0/0, 200}, {300, math.huge}, {"300", 200} }) do
     RosettaDB.routeSize = { w = size[1], h = size[2] }
-    rr = loadWindow(addon({}))
-    rr("")
-    assert(window.width == 560 and window.height == 380)
+    page = session()
+    area:SetText(guide)
+    ui.button("Load", page):Click()
+    assert(RosettaRouteFrame.w == 360 and RosettaRouteFrame.h == 300)
 end
 print = output
 print("route tests passed")

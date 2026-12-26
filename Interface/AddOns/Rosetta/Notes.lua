@@ -240,7 +240,8 @@ function notes.title(text)
     return "New note"
 end
 
-local frame, edit, editorScroll, listScroll, listContent, deleteButton, editingNote
+local UI = ns.UI
+local view, edit, editor, list, deleteButton, editingNote -- view holds the list and the editor
 local rows = {}
 local ROW_HEIGHT = 22
 local DELETE_POPUP = "ROSETTA_DELETE_NOTE"
@@ -252,16 +253,16 @@ end
 local refreshEditor
 
 local function makeRow(index)
-    local row = CreateFrame("Button", nil, listContent)
+    local row = CreateFrame("Button", nil, list.child)
     local y = -(index - 1) * ROW_HEIGHT
     row:SetPoint("TOPLEFT", 0, y)
     row:SetPoint("TOPRIGHT", 0, y)
     row:SetHeight(ROW_HEIGHT)
-    row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
-    local label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    label:SetPoint("LEFT", 5, 0)
-    label:SetPoint("RIGHT", -5, 0)
-    label:SetJustifyH("LEFT")
+    UI.fill(row, "hover", "HIGHLIGHT")
+    row.chosen = UI.fill(row, "chosen")
+    local label = UI.text(row, "small")
+    label:SetPoint("LEFT", 8, 0)
+    label:SetPoint("RIGHT", -8, 0)
     label:SetWordWrap(false)
     label:SetMaxLines(1)
     row.label = label
@@ -280,11 +281,11 @@ local function refreshList()
         rows[index] = row
         row.noteId = note.id
         row.label:SetText(displayTitle(note))
-        if note.id == selected then row:LockHighlight() else row:UnlockHighlight() end
+        row.chosen:SetShown(note.id == selected)
         row:Show()
     end
     for index = #sorted + 1, #rows do rows[index]:Hide() end
-    listContent:SetHeight(math.max(1, #sorted * ROW_HEIGHT))
+    list.child:SetHeight(math.max(1, #sorted * ROW_HEIGHT))
     deleteButton:SetEnabled(selected ~= nil)
 end
 
@@ -294,7 +295,7 @@ refreshEditor = function(atEnd)
     local text = editingNote and editingNote.text or ""
     edit:SetText(text)
     edit:SetCursorPosition(atEnd and #text or 0)
-    if not atEnd then editorScroll:SetVerticalScroll(0) end
+    if not atEnd then editor.scroll:SetVerticalScroll(0) end
     refreshList()
 end
 
@@ -407,123 +408,37 @@ local function clickLink(_, link, text, button)
     if isText(link) and not isChipLink(link) then pcall(SetItemRef, link, text, button) end
 end
 
-function ns.scrollEditCursor(edit, _, y, _, height)
-    local editorScroll = edit:GetParent()
-    if not isFinite(y) or not isFinite(height) then return end
-    local top = -y
-    local offset, viewport = editorScroll:GetVerticalScroll(), editorScroll:GetHeight()
-    local target = math.max(top + height - viewport, math.min(offset, top))
-    if target ~= offset then
-        editorScroll:SetVerticalScroll(math.max(0, math.min(target, editorScroll:GetVerticalScrollRange())))
-    end
-end
+local function createView()
+    view = CreateFrame("Frame", nil, UIParent)
+    list = UI.scroll(view)
+    list:SetPoint("TOPLEFT")
+    list:SetPoint("BOTTOMLEFT", 0, UI.CONTROL + UI.GAP)
+    list:SetWidth(160)
 
-function ns.createTextWindow(name, positionKey, heading)
-    local frame = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
-    frame:SetSize(560, 380)
-    local position = RosettaDB[positionKey]
-    if type(position) == "table" and isFinite(position.x) and isFinite(position.y) then
-        frame:SetPoint("CENTER", UIParent, "CENTER", position.x, position.y)
-    else
-        frame:SetPoint("CENTER")
-    end
-    frame:SetFrameStrata("DIALOG")
-    frame:SetBackdrop({ bgFile = "Interface/Tooltips/UI-Tooltip-Background" })
-    frame:SetBackdropColor(0.05, 0.05, 0.05, 0.95)
-    frame:SetMovable(true)
-    frame:SetClampedToScreen(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:Hide()
-    UISpecialFrames[#UISpecialFrames + 1] = frame:GetName()
-
-    local moving
-    local function finishDrag(self)
-        if not moving then return end
-        moving = false
-        self:StopMovingOrSizing()
-        -- The layout cache restores frames at login, before this window exists.
-        local center = ns.U.pack(self.GetCenter, self)
-        local origin = ns.U.pack(UIParent.GetCenter, UIParent)
-        if center and isFinite(center[1]) and isFinite(center[2])
-            and origin and isFinite(origin[1]) and isFinite(origin[2]) then
-            RosettaDB[positionKey] = { x = center[1] - origin[1], y = center[2] - origin[2] }
-        end
-    end
-    frame:SetScript("OnDragStart", function(self)
-        self:StartMoving()
-        moving = true
+    -- In the pop-out, Esc only leaves the text: the window is there to stay on the screen.
+    editor = UI.textArea(view, function()
+        edit:ClearFocus()
+        if view:GetParent() ~= notes.popout then ns.Window.close() end
     end)
-    frame:SetScript("OnDragStop", finishDrag)
-
-    local title = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    title:SetPoint("TOP", 0, -12)
-    title:SetText(heading)
-
-    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", -3, -3)
-    close:SetScript("OnClick", function() frame:Hide() end)
-
-    -- Resizing from a corner also changes the center saved by finishDrag.
-    local function startSizing()
-        frame:StartSizing("BOTTOMRIGHT")
-        moving = true
-    end
-    return frame, finishDrag, title, startSizing
-end
-
-local function createWindow()
-    local finishDrag
-    frame, finishDrag = ns.createTextWindow("RosettaNotesFrame", "notesPosition", "Rosetta Notes")
-    listScroll = CreateFrame("ScrollFrame", "RosettaNotesListScrollFrame", frame, "UIPanelScrollFrameTemplate")
-    listScroll:SetPoint("TOPLEFT", 12, -36)
-    listScroll:SetSize(130, 300)
-    listContent = CreateFrame("Frame", nil, listScroll)
-    listContent:SetSize(130, 1)
-    listScroll:SetScrollChild(listContent)
-
-    editorScroll = CreateFrame("ScrollFrame", "RosettaNotesEditorScrollFrame", frame, "UIPanelScrollFrameTemplate")
-    editorScroll:SetPoint("TOPLEFT", 169, -36)
-    editorScroll:SetPoint("BOTTOMRIGHT", -32, 12)
-    editorScroll:EnableMouse(true)
-    editorScroll:SetScript("OnMouseDown", function(_, button)
-        if button == "LeftButton" then edit:SetFocus() end
-    end)
-    edit = CreateFrame("EditBox", nil, editorScroll)
-    edit:SetMultiLine(true)
-    edit:SetAutoFocus(false)
-    edit:EnableMouse(true)
-    edit:SetFontObject(ChatFontNormal)
-    edit:SetMaxLetters(0)
-    edit:SetWidth(359)
-    edit:SetScript("OnEscapePressed", function() frame:Hide() end)
+    editor:SetPoint("TOPLEFT", 160 + UI.BAR + 4, 0)
+    editor:SetPoint("BOTTOMRIGHT")
+    edit = editor.edit
     edit:SetScript("OnTextChanged", function(_, userInput)
         if userInput then saveEdit(true) end
     end)
-    edit:SetScript("OnCursorChanged", ns.scrollEditCursor)
-    editorScroll:SetScrollChild(edit)
     if pcall(edit.SetHyperlinksEnabled, edit, true) then
         pcall(edit.SetScript, edit, "OnHyperlinkEnter", showLinkTooltip)
         pcall(edit.SetScript, edit, "OnHyperlinkLeave", hideLinkTooltip)
         pcall(edit.SetScript, edit, "OnHyperlinkClick", clickLink)
     end
-    frame:SetScript("OnHide", function(self)
-        edit:ClearFocus()
-        hideLinkTooltip(edit)
-        finishDrag(self)
-    end)
+    edit:SetScript("OnHide", hideLinkTooltip)
 
-    local new = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    new:SetSize(70, 22)
-    new:SetPoint("BOTTOMLEFT", 12, 12)
-    new:SetText("New")
-    new:SetScript("OnClick", function()
+    local new = UI.button(view, "New", function()
         notes.create()
         refreshEditor()
-        listScroll:SetVerticalScroll(0)
+        list:SetVerticalScroll(0)
         edit:SetFocus()
     end)
-
     StaticPopupDialogs[DELETE_POPUP] = {
         text = 'Delete "%s"?',
         button1 = "Delete",
@@ -536,35 +451,81 @@ local function createWindow()
         whileDead = true,
         hideOnEscape = true,
     }
-    deleteButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    deleteButton:SetSize(70, 22)
-    deleteButton:SetPoint("LEFT", new, "RIGHT", 8, 0)
-    deleteButton:SetText("Delete")
-    deleteButton:SetScript("OnClick", function()
+    deleteButton = UI.button(view, "Delete", function()
         if editingNote then StaticPopup_Show(DELETE_POPUP, displayTitle(editingNote), nil, editingNote.id) end
     end)
+    UI.row({ new, deleteButton }, "BOTTOMLEFT")
 end
+
+-- The tab and the pop-out share one view, so a note is never open in two editors.
+local function placeView(parent, top, margin)
+    view:SetParent(parent)
+    view:ClearAllPoints()
+    view:SetPoint("TOPLEFT", margin, -top)
+    view:SetPoint("BOTTOMRIGHT", -margin, margin)
+    view:Show()
+    refreshEditor()
+end
+
+local function poppedOut()
+    return notes.popout ~= nil and notes.popout:IsShown()
+end
+
+local function popOut()
+    if not notes.popout then
+        notes.popout = UI.window({
+            name = "RosettaNotesFrame", title = "Notes", width = 560, height = 380, bounds = { 380, 200, 1200, 1000 },
+            x = 380, position = "notesPosition", size = "notesSize",
+        })
+        notes.popout:HookScript("OnHide", function() ns.Window.refresh("notes") end)
+    end
+    notes.popout:Show()
+    placeView(notes.popout, 40, 12)
+    ns.Window.refresh("notes")
+end
+
+ns.Window.addTab({
+    key = "notes", name = "Notes", icon = "INV_Misc_Note_01", settings = { "Notes in their own window" },
+    build = function(page)
+        if not view then createView() end
+        page.popout = UI.button(page, "", function()
+            if poppedOut() then notes.popout:Hide() else popOut() end
+        end, 150)
+        page.popout:SetPoint("TOPRIGHT")
+        page.away = UI.text(page, "normal", "dim")
+        page.away:SetPoint("TOPLEFT", 0, -44)
+        page.away:SetText("Notes are open in their own window. It stays when you close this one.")
+    end,
+    refresh = function(page)
+        local away = poppedOut()
+        page.popout.setLabel(away and "Bring back" or "Open in own window")
+        page.away:SetShown(away)
+        if not away then placeView(page, 40, 0) end
+    end,
+    search = function(add)
+        for _, note in ipairs(notes.sortedList()) do
+            local text = note.text:gsub("%s+", " ")
+            add(displayTitle(note), text, function()
+                notes.ensureStore().selected = note.id
+                ns.Window.open("notes")
+                if poppedOut() then refreshEditor() end
+            end, text)
+        end
+    end,
+})
 
 local function noteCommand(msg)
     if msg ~= nil and not isText(msg) then return end
     local note = notes.append(msg)
-    if note then
-        print('|cff33ff99Rosetta|r Added a line to "' .. displayTitle(note) .. '".')
-        if frame and frame:IsShown() then refreshEditor(true) end
-    elseif frame and frame:IsShown() then
-        frame:Hide()
-    else
-        notes.ensureStore()
-        if not frame then createWindow() end
-        frame:Show()
-        refreshEditor()
-    end
+    if not note then return ns.Window.toggle("notes") end
+    print('|cff33ff99Rosetta|r Added a line to "' .. displayTitle(note) .. '".')
+    if view and view:IsVisible() then refreshEditor(true) end
 end
 
 ns.addCommand("note", "[text]", "opens Notes, or adds a line to the selected note. $1g20s and @today become chips.", noteCommand)
 
 local function insertLink(link)
-    if edit and frame:IsShown() and isText(link) and ns.U.get(edit.HasFocus, edit)
+    if edit and edit:IsVisible() and isText(link) and ns.U.get(edit.HasFocus, edit)
         and pcall(edit.Insert, edit, link) then
         -- Programmatic insertion may report userInput as false.
         saveEdit()

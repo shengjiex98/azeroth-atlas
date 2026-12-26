@@ -315,6 +315,27 @@ end
 
 -- Reports -------------------------------------------------------------------
 
+---Returns what happened to one item over the last `days` calendar days, newest first: a list of { date, action,
+---count, money, unknown, name = character }.
+function ledger.itemHistory(item, days, everyone)
+    local list = {}
+    ledger.eachDay("items", days, everyone, function(saved, date, items)
+        for key, actions in pairs(items) do
+            if ledger.resolve(key) == item then
+                for action, totals in pairs(actions) do
+                    list[#list + 1] = { date, action, totals[1], totals[2], totals[3], name = saved.name }
+                end
+            end
+        end
+    end)
+    table.sort(list, function(a, b)
+        if a[1] ~= b[1] then return a[1] > b[1] end
+        if a[2] ~= b[2] then return a[2] < b[2] end
+        return tostring(a.name) < tostring(b.name)
+    end)
+    return list
+end
+
 ---Adds up each item over the last `days` calendar days. Returns a list of { item, name, bought = { count, money,
 ---unknown }, sold = the same, fees, net }. Money spent is negative. fees are deposits and open bids.
 function ledger.itemReport(days, everyone)

@@ -128,8 +128,8 @@ RosettaDB = {
 }
 local ns, ledger
 local function login()
-    ns = { record = RosettaDB.characters.J }
-    for _, file in ipairs({ "Util.lua", "Commands.lua", "Features.lua", "Features/Ledger.lua", "Features/LedgerItems.lua" }) do
+    ns = { record = RosettaDB.characters.J, UI = {}, Window = dofile("tests/rosetta/window_stub.lua") }
+    for _, file in ipairs({ "Util.lua", "Commands.lua", "Features.lua", "Features/LedgerTab.lua", "Features/Ledger.lua", "Features/LedgerItems.lua" }) do
         assert(loadfile(ADDON_PATH .. file))("Rosetta", ns)
     end
     ledger = ns.ledger

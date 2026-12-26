@@ -29,7 +29,8 @@ local records, first = {}, 1
 local seconds = {}
 local typicalMs, selfPeakMs = nil, 0
 local anchor, anchorClock
-local window, title, edit, button
+local shown -- the report on the page: { text, span }
+local button
 
 local function metric(name, key)
     local id = M and M[key]
@@ -218,47 +219,13 @@ local function report(span)
     return table.concat(lines, "\n")
 end
 
-local function createWindow()
-    local _
-    window, _, title = ns.createTextWindow("RosettaSpikesFrame", "spikesPosition", "Rosetta Spikes")
-    window:SetSize(620, 380)
-
-    local previous
-    for _, span in ipairs(WINDOWS) do
-        local b = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
-        b:SetSize(56, 22)
-        if previous then b:SetPoint("LEFT", previous, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 10, -32) end
-        b:SetText(span .. " s")
-        b:SetScript("OnClick", function() ns.showSpikes(span) end)
-        previous = b
-    end
-    local hint = window:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    hint:SetPoint("LEFT", previous, "RIGHT", 10, 0)
-    hint:SetText("Ctrl+A, Ctrl+C to copy. Saved on /reload.")
-
-    local scroll = CreateFrame("ScrollFrame", "RosettaSpikesScrollFrame", window, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 12, -62)
-    scroll:SetPoint("BOTTOMRIGHT", -32, 12)
-    edit = CreateFrame("EditBox", nil, scroll)
-    edit:SetMultiLine(true)
-    edit:SetAutoFocus(false)
-    edit:SetFontObject(ChatFontNormal)
-    edit:SetSize(570, 300)
-    edit:SetScript("OnEscapePressed", function() window:Hide() end)
-    scroll:SetScrollChild(edit)
-end
-
 -- Rebuilds the report for the moment the capture was taken, so switching spans compares the same stretch.
 function ns.showSpikes(span)
-    if not window then createWindow() end
-    local text = report(span)
-    edit:SetText(text)
-    edit:SetCursorPosition(0)
-    title:SetText(("Rosetta Spikes - last %d s before %s"):format(span, anchorClock))
-    window:Show()
+    shown = { text = report(span), span = span }
     local reports = db.reports
     if #reports >= MAX_REPORTS then table.remove(reports, 1) end
-    reports[#reports + 1] = { at = date("%Y-%m-%d %H:%M:%S"), seconds = span, text = text }
+    reports[#reports + 1] = { at = date("%Y-%m-%d %H:%M:%S"), seconds = span, text = shown.text }
+    ns.Window.open("spikes")
 end
 
 local function capture(span)
@@ -291,14 +258,16 @@ local function createButton()
     if db.hideButton then button:Hide() end
 end
 
+local function toggleButton()
+    db.hideButton = button:IsShown() or nil
+    button:SetShown(not db.hideButton)
+    ns.Window.refresh("spikes")
+end
+
 function ns.spikesCommand(msg)
     if not db then return end
     msg = strtrim(msg or ""):lower()
-    if msg == "button" then
-        db.hideButton = button:IsShown() or nil
-        button:SetShown(not db.hideButton)
-        return
-    end
+    if msg == "button" then return toggleButton() end
     capture(tonumber(msg))
 end
 
@@ -328,3 +297,40 @@ events:SetScript("OnEvent", function(_, event)
 end)
 
 ns.addCommand("spikes", "[seconds | button]", "reports the worst addon spikes of the last 20 s, or shows or hides the Spikes button.", ns.spikesCommand)
+
+ns.Window.addTab({
+    key = "spikes", name = "Spikes", icon = "INV_Misc_PocketWatch_01", settings = { "Show the Spikes button" },
+    build = function(page)
+        local UI = ns.UI
+        local controls = { UI.button(page, "Capture now", function() capture() end) }
+        controls[1].choose(true)
+        page.spans = {}
+        for i = #WINDOWS, 1, -1 do
+            local span = WINDOWS[i]
+            page.spans[span] = UI.button(page, span .. " s", function() ns.showSpikes(span) end)
+            controls[#controls + 1] = page.spans[span]
+        end
+        UI.row(controls, "TOPRIGHT")
+        page.check = UI.check(page, toggleButton)
+        page.check:SetPoint("TOPLEFT", 0, -42)
+        local label = UI.text(page, "small")
+        label:SetPoint("LEFT", page.check, "RIGHT", 8, 0)
+        label:SetText("Show the Spikes button on the screen")
+        page.hint = UI.text(page, "small", "dim")
+        page.hint:SetPoint("TOPRIGHT", 0, -44)
+        page.report = UI.textArea(page, ns.Window.close)
+        page.report:SetPoint("TOPLEFT", 0, -66)
+        page.report:SetPoint("BOTTOMRIGHT")
+    end,
+    refresh = function(page)
+        page.check:SetChecked(not db.hideButton)
+        for span, choice in pairs(page.spans) do
+            choice:SetEnabled(shown ~= nil)
+            choice.choose(shown ~= nil and shown.span == span)
+        end
+        page.hint:SetText(shown and "Before " .. anchorClock .. ". Ctrl+A, Ctrl+C to copy." or "")
+        page.report.edit:SetText(shown and shown.text
+            or "After a stutter, click Capture now or the Spikes button to see what caused it.")
+        page.report.edit:SetCursorPosition(0)
+    end,
+})

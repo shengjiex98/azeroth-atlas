@@ -12,9 +12,8 @@ local MAX_COUNT = 100000
 local plan = {}
 ns.shoppingPlan = plan
 
-local active, hooked = false, false
+local hooked = false
 local economics = { reagents = {} } -- what CraftProfit's calculator returns for the plan
-local window, edit, status
 
 ---Parses "RSL1 name" followed by "itemID count [vendor]" lines. "#" starts a comment.
 function plan.parse(text)
@@ -67,66 +66,51 @@ function plan.import(text)
     return parsed
 end
 
-local function send()
-    local parsed, err = plan.import(ns.U.get(edit.GetText, edit) or "")
+local function send(page)
+    local parsed, err = plan.import(ns.U.get(page.area.edit.GetText, page.area.edit) or "")
     if not parsed then
-        status:SetText("|cffff5555" .. err .. "|r")
+        page.status:SetText(ns.UI.RED .. err .. "|r")
         return
     end
-    edit:SetText("")
-    status:SetText(("|cff33ff99Sent %d items.|r Open the auction house to see them."):format(#parsed.items))
+    page.area.edit:SetText("")
+    page.status:SetText(ns.UI.GREEN .. "Sent.|r Open the auction house to see the list.")
+    ns.Window.refresh("shoppingPlan")
 end
 
-local function createWindow()
-    local finishDrag
-    window, finishDrag = ns.createTextWindow("RosettaShoppingFrame", "shoppingPosition", "Rosetta: send a list to CraftProfit")
-    local scroll = CreateFrame("ScrollFrame", "RosettaShoppingScrollFrame", window, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 12, -36)
-    scroll:SetPoint("BOTTOMRIGHT", -32, 44)
-    scroll:EnableMouse(true)
-    scroll:SetScript("OnMouseDown", function() edit:SetFocus() end)
-    edit = CreateFrame("EditBox", nil, scroll)
-    edit:SetMultiLine(true)
-    edit:SetAutoFocus(false)
-    edit:SetFontObject(ChatFontNormal)
-    edit:SetMaxLetters(0)
-    edit:SetWidth(510)
-    edit:SetScript("OnEscapePressed", function() window:Hide() end)
-    edit:SetScript("OnCursorChanged", ns.scrollEditCursor)
-    scroll:SetScrollChild(edit)
+local tab = {
+    name = "Shopping plan", icon = "INV_Misc_Bag_10",
+    build = function(page)
+        local UI = ns.UI
+        page.current = UI.text(page, "normal")
+        UI.across(page.current, -42)
+        local hint = UI.text(page, "small", "dim")
+        UI.across(hint, -64)
+        hint:SetText("Paste a list, then click Send. It replaces the last plan on CraftProfit's shopping list.")
+        page.area = UI.textArea(page, ns.Window.close)
+        page.area:SetPoint("TOPLEFT", 0, -84)
+        page.area:SetPoint("BOTTOMRIGHT", 0, UI.CONTROL + UI.GAP)
+        local button = UI.button(page, "Send", function() send(page) end)
+        button:SetPoint("BOTTOMLEFT")
+        page.status = UI.text(page, "small")
+        page.status:SetPoint("BOTTOMLEFT", 70, 6)
+        page.status:SetPoint("BOTTOMRIGHT", 0, 6)
+        page:SetScript("OnHide", function() page.status:SetText("") end)
+    end,
+    refresh = function(page)
+        local saved = RosettaDB.shoppingPlan
+        page.current:SetText(saved and ("Current plan: %s (%d items)"):format(saved.name, #saved.items) or "No plan sent yet")
+    end,
+}
 
-    local button = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
-    button:SetSize(70, 22)
-    button:SetPoint("BOTTOMLEFT", 12, 12)
-    button:SetText("Send")
-    button:SetScript("OnClick", send)
-    status = window:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    status:SetPoint("LEFT", button, "RIGHT", 10, 0)
-    window:SetScript("OnHide", function(self)
-        edit:ClearFocus()
-        finishDrag(self)
-    end)
-end
-
-local function shoppingCommand()
-    if not active then
-        print("|cff33ff99Rosetta|r Turn on \"Shopping plan -> CraftProfit\" in /rs features first.")
-        return
-    end
-    if not window then createWindow() end
-    if window:IsShown() then return window:Hide() end
-    status:SetText("Paste a list, then click Send. It replaces the last plan.")
-    window:Show()
-    edit:SetFocus()
-end
-
-ns.addCommand("shop", "", "opens a box that sends a list of materials to CraftProfit.", shoppingCommand)
+ns.addCommand("shop", "", "opens a box that sends a list of materials to CraftProfit.",
+    function() ns.Window.toggle("shoppingPlan") end)
 
 ns.Features.register({
     key = "shoppingPlan",
     name = "Shopping plan -> CraftProfit",
-    description = "/rs shop opens a box for a crafting plan's materials and puts them on CraftProfit's shopping "
-        .. "list. Recipes you added there yourself stay. Turning this off takes the plan off the list.",
+    description = "Puts a crafting plan's materials on CraftProfit's shopping list. Recipes you added there yourself "
+        .. "stay. Turning this off takes the plan off the list.",
+    tab = tab,
     requires = { "CraftProfit" },
     enable = function()
         local shopping, calc = CraftProfit and CraftProfit.Shopping, CraftProfit and CraftProfit.Calc
@@ -141,11 +125,8 @@ ns.Features.register({
             end
             hooked = true
         end
-        active = true
     end,
     disable = function()
-        active = false
-        if window then window:Hide() end
         RosettaDB.shoppingPlan = nil
         CraftProfit.Shopping:Remove(ENTRY)
     end,
