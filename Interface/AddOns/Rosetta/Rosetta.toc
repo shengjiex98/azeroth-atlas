@@ -2,7 +2,7 @@
 ## Title: Rosetta
 ## Notes: Bridge between the game and outside tools: exports character data for AI tools to read.
 ## Author: shengjiex98
-## Version: 1.10.0
+## Version: 1.11.0
 ## SavedVariables: RosettaDB
 ## OptionalDeps: RXPGuides, QuestieDB, AuctionDB, CraftProfit
 
@@ -20,5 +20,6 @@ Notes.lua
 Route.lua
 Spikes.lua
 Features/AHDBPriceSource.lua
+Features/CraftBell.lua
 Settings.lua
 FeaturesPanel.lua
