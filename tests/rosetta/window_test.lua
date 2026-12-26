@@ -33,8 +33,21 @@ local said = {}
 local realPrint = print
 function print(text) said[#said + 1] = text end
 SlashCmdList = {}
-GameTooltip = { SetOwner = function() end, Show = function() end, Hide = function() end }
-function GameTooltip:SetHyperlink(link) self.link = link end
+GameTooltip = { AddLine = function(self, text) self.text = self.text .. "\n" .. text end }
+function GameTooltip:SetOwner() self.link, self.text, self.shown = nil, "", false end
+function GameTooltip:Show() self.shown = true end
+function GameTooltip:Hide() self.shown = false end
+function GameTooltip:SetText(text) self.text = text end
+local empty = {} -- item IDs without data
+function GameTooltip:SetHyperlink(link)
+    self.link = link
+    self.lines = empty[tonumber(link:match("%d+"))] and 0 or 3
+end
+function GameTooltip:NumLines() return self.lines end
+local cvars = {}
+C_CVar = { GetCVar = function(name) return cvars[name] end }
+local physical = { 1920, 1080 }
+function GetPhysicalScreenSize() return physical[1], physical[2] end
 local timers = {}
 C_Timer = {
     After = function(_, fn) timers[#timers + 1] = fn end,
@@ -61,7 +74,7 @@ CraftProfit = {
 function PlaySound() end
 
 local function itemDay(bought, paid, sold, got)
-    return { bought = bought and { bought, -paid, 0 }, sold = sold and { sold, got, 0 } }
+    return { bought = bought and { bought, -paid, 0 }, sold = sold and { sold, got, 0, got, 0 } }
 end
 
 local ns, F, spikes
@@ -109,7 +122,7 @@ end
 local function line(text, inside)
     local found
     ui.each(inside or RosettaFrame, function(r)
-        if r.line and ui.plain(r.line[1]) == text then found = r end
+        if r.line and (ui.plain(r.line[1]):gsub("^@@ ", "")) == text then found = r end
     end)
     return found
 end
@@ -151,7 +164,7 @@ local function snap(name)
 end
 
 local ALL = { "Overview", "Bag check", "Journal", "Notes", "Route", "Spikes", "Craft Bell", "Ledger", "Shopping plan",
-    "Plugins" }
+    "Plugins", "Options" }
 local function sidebar()
     local out = {}
     ui.each(RosettaFrame, function(r)
@@ -166,11 +179,11 @@ login(false)
 SlashCmdList.ROSETTA("")
 eq(RosettaFrame.shown, true, "opens")
 ui.settle()
-eq(sidebar(), "Overview,Bag check,Journal,Notes,Route,Spikes,Plugins", "no tabs for plugins that are off")
+eq(sidebar(), "Overview,Bag check,Journal,Notes,Route,Spikes,Plugins,Options", "no tabs for plugins that are off")
 eq(UISpecialFrames[1], "RosettaFrame", "Esc closes it")
 has(ui.text(RosettaFrame), "/rs export", "commands are listed")
 local count = #ui.frames
-for _, tab in ipairs({ "Bag check", "Journal", "Notes", "Route", "Plugins", "Overview" }) do
+for _, tab in ipairs({ "Bag check", "Journal", "Notes", "Route", "Plugins", "Options", "Overview" }) do
     click(tab)
     checkLayout("all off, " .. tab)
 end
@@ -192,12 +205,12 @@ local function checkOf(name)
     return assert(found, name)
 end
 checkOf("Ledger"):Click()
-eq(sidebar(), "Overview,Bag check,Journal,Notes,Route,Spikes,Ledger,Plugins", "tab appears")
+eq(sidebar(), "Overview,Bag check,Journal,Notes,Route,Spikes,Ledger,Plugins,Options", "tab appears")
 click("Ledger", RosettaFrame)
 has(ui.text(RosettaFrame), "Nothing recorded in this period yet.", "empty ledger")
 click("Plugins")
 F.set(F.get("ledger"), false)
-eq(sidebar(), "Overview,Bag check,Journal,Notes,Route,Spikes,Plugins", "tab goes")
+eq(sidebar(), "Overview,Bag check,Journal,Notes,Route,Spikes,Plugins,Options", "tab goes")
 F.set(F.get("ledger"), true)
 slash("ledger")
 F.set(F.get("ledger"), false)
@@ -226,7 +239,8 @@ local saved = { characters = {
         items = {
             ["2026-12-26"] = { [4306] = itemDay(60, 152340), [10050] = itemDay(nil, nil, 4, 420000),
                 [2589] = { vendorSold = { 7, 5230, 0 } }, [3371] = { vendorBought = { 90, -1800, 0 } },
-                ["Bolt of Mageweave"] = { sold = { 0, 9000, 1 } } },
+                ["Bolt of Mageweave"] = { sold = { 0, 9000, 1 } },
+                ["Shadowgem"] = { sold = { 88, 44801, 0, 33264, 1663 } } },
             ["2026-12-24"] = { [4306] = itemDay(40, 96000), [14466] = itemDay(1, 3500) },
         },
     } },
@@ -242,9 +256,11 @@ for i = 1, 60 do
     saved.ledgerItems["Reagent " .. i] = 20000 + i
     saved.characters.Jaina.ledger.items["2026-12-24"][20000 + i] = itemDay(i, i * 137)
 end
+local ICONS = { [4306] = "inv_fabric_silk_01", [10050] = "inv_misc_bag_08", [2589] = "inv_fabric_linen_01",
+    [3371] = "inv_drink_06", [14466] = "inv_scroll_03" }
 C_Item = { GetItemInfo = function(id)
     for name, known in pairs(saved.ledgerItems) do if known == id then return name end end
-end }
+end, GetItemIconByID = function(id) return ICONS[id] or "inv_misc_gem_01" end }
 login(true, saved)
 slash("")
 eq(sidebar(), table.concat(ALL, ","), "a tab for every running plugin that has one")
@@ -271,14 +287,15 @@ local function cells(name)
     return table.concat(out, " / ")
 end
 click("Ledger")
-eq(cells("Silk Cloth"), "100 / 24 83 40 / 24 83 /  /  /  / -24 83 40", "bought: count, total, average and net")
+eq(cells("Silk Cloth"), "100 / 24 83 / 24 83 /  /  /  / -24 83", "bought: count, total, average and net")
 eq(cells("Mooncloth Bag"), " /  /  / 4 / 42 / 10 50 / +42", "sold")
+eq(cells("Shadowgem"), " /  /  / 88 / 3 32 64 / 3 78 / +4 48 1", "the average is of the price, the net is the money")
 eq(cells("Bolt of Mageweave"), " /  /  / ? / 90 /  / +90", "an unknown count has no average")
 click("Today")
-eq(cells("Silk Cloth"), "60 / 15 23 40 / 25 39 /  /  /  / -15 23 40", "period")
+eq(cells("Silk Cloth"), "60 / 15 23 / 25 39 /  /  /  / -15 23", "period")
 click("All")
 click("This character")
-eq(cells("Silk Cloth"), "120 / 28 83 40 / 24 3 /  /  /  / -28 83 40", "all characters")
+eq(cells("Silk Cloth"), "120 / 28 83 / 24 3 /  /  /  / -28 83", "all characters")
 
 -- The longest list only has frames for the rows in view.
 local rows = 0
@@ -303,7 +320,7 @@ title("Item")
 eq(firstLine(), "Bolt of Mageweave", "sorted by name")
 title("Item")
 eq(firstLine(), "Silk Cloth", "and back")
-title("Got")
+title("Sold for")
 eq(firstLine(), "Mooncloth Bag", "sorted by money got")
 local list = line("Mooncloth Bag").parent
 list.scripts.OnMouseWheel(list, -1)
@@ -313,6 +330,31 @@ eq(firstLine(), "Silk Cloth", "filter")
 local row = line("Silk Cloth")
 row.scripts.OnEnter(row)
 eq(GameTooltip.link, "item:4306", "item tooltip")
+empty[4306] = true
+row.scripts.OnEnter(row)
+eq(GameTooltip.text, "Silk Cloth", "an item without data shows its name")
+empty[4306] = nil
+ns.ledger.changed()
+eq(GameTooltip.link .. GameTooltip.text, "item:4306", "and its tooltip once the ledger is drawn again")
+row.scripts.OnLeave(row)
+ns.ledger.changed()
+eq(GameTooltip.shown, false, "no tooltip after the mouse left")
+type_(filterBox(), "shadowgem")
+row = line("Shadowgem")
+row.scripts.OnEnter(row)
+has(GameTooltip.text, "Shadowgem\nRosetta does not know which item this is yet", "a name without an ID")
+row.scripts.OnLeave(row)
+row:Click()
+ui.settle()
+local sales = ui.text(RosettaFrame):gsub("@@", "")
+has(sales, "Auction house cut", "the cut")
+has(sales, "-16 63", "and its amount")
+has(sales, "Deposit returned, payment not recorded", "a deposit that was never paid in the ledger")
+has(sales, "Sold 88 for 3 32 64, 3 78 each.   Net +4 48 1, including 1 32 of returned deposits whose payment was not recorded", "totals")
+snap("ledger_sale")
+click("Back")
+type_(filterBox(), "silk")
+row = line("Silk Cloth")
 row:Click()
 ui.settle()
 local history = ui.text(RosettaFrame)
@@ -335,7 +377,7 @@ local function find(text)
     type_(searchBox(), text)
     local out = {}
     ui.each(RosettaFrame, function(r)
-        if r.line then out[#out + 1] = ui.plain(r.line[1]) .. " (" .. ui.plain(r.line[2]) .. ")" end
+        if r.line then out[#out + 1] = ui.plain(r.line[1]):gsub("^@@ ", "") .. " (" .. ui.plain(r.line[2]) .. ")" end
     end)
     return table.concat(out, ", ")
 end
@@ -463,11 +505,129 @@ for _, screen in ipairs({ { 1365, 768 }, { 1024, 768 }, { 2130, 1200 }, { 1067, 
         end
     end
 end
+saved.windowSize = nil
 login(true, saved)
 slash("")
 RosettaFrame.scripts.OnDragStart(RosettaFrame)
 RosettaFrame.scripts.OnDragStop(RosettaFrame)
 eq(type(RosettaDB.windowPosition), "table", "position is saved")
-eq(RosettaDB.windowSize.w, 880, "and size")
+eq(RosettaDB.windowSize, nil, "moving does not save a size")
+RosettaFrame.grip.scripts.OnMouseDown(RosettaFrame.grip, "LeftButton")
+RosettaFrame:SetSize(900, 500)
+RosettaFrame.grip.scripts.OnMouseUp(RosettaFrame.grip)
+assert(math.abs(RosettaDB.windowSize.w - 900) < 0.01, "resizing does")
+
+-- Scale ---------------------------------------------------------------------
+
+local function near(actual, expected, what)
+    assert(math.abs(actual - expected) < 0.01, ("%s: expected %s, got %s"):format(what, expected, actual))
+end
+-- UIParent is 768 units high at scale 1, whatever the screen is.
+local function gameScale(scale)
+    ui.scale, ui.width, ui.height = scale, 1365 / scale, 768 / scale
+    UIParent:SetSize(ui.width, ui.height)
+end
+local function gameEvent(event, ...)
+    for _, f in ipairs(ui.frames) do
+        if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    end
+    local due = timers
+    timers = {}
+    for _, fn in ipairs(due) do fn() end
+    ui.settle()
+end
+local function size(frame) return frame:GetEffectiveScale() end
+local function now() return ui.text(RosettaFrame):match("Now (%d+)%%") end
+
+physical, saved.scales, saved.windowPosition = { 3840, 2160 }, nil, { x = 100, y = -50 }
+cvars.userFontScale = "1.1429"
+gameScale(0.85)
+login(true, saved)
+slash("")
+click("Options")
+snap("options")
+near(size(RosettaFrame), 1.15 * 1.1429 * 0.85, "follows the game's UI scale and text size")
+eq(now(), "100", "normal size")
+local center = { ui.rect(RosettaFrame)[1] + ui.rect(RosettaFrame)[3], ui.rect(RosettaFrame)[2] + ui.rect(RosettaFrame)[4] }
+click("120%")
+near(size(RosettaFrame), 1.2 * 1.15 * 1.1429 * 0.85, "larger")
+near(ui.rect(RosettaFrame)[1] + ui.rect(RosettaFrame)[3], center[1], "in the same place")
+near(ui.rect(RosettaFrame)[2] + ui.rect(RosettaFrame)[4], center[2], "in the same height")
+eq(RosettaDB.scales["3840x2160"].percent, 120, "saved for this screen")
+RosettaFrame.scripts.OnDragStart(RosettaFrame)
+RosettaFrame.scripts.OnDragStop(RosettaFrame)
+near(RosettaDB.windowPosition.x, 100, "a place in units of the screen")
+near(RosettaDB.windowPosition.y, -50, "both ways")
+click("100%")
+
+local before = size(RosettaFrame)
+local function matchBox()
+    local found
+    ui.each(RosettaFrame, function(r) if r.kind == "CheckButton" then found = r end end)
+    return found
+end
+eq(matchBox():GetChecked(), true, "matches the game at first")
+matchBox():Click()
+near(size(RosettaFrame), before, "turning it off changes nothing")
+gameScale(0.65)
+gameEvent("UI_SCALE_CHANGED")
+near(size(RosettaFrame), before, "the size stays")
+cvars.userFontScale = "1"
+gameEvent("CVAR_UPDATE", "userFontScale", "1")
+near(size(RosettaFrame), before, "also with another text size")
+matchBox():Click()
+assert(math.abs(size(RosettaFrame) / before - 1) < 0.005, "turning it on changes nothing")
+click("100%")
+near(size(RosettaFrame), 1.15 * 0.65, "follows again")
+gameScale(1)
+gameEvent("UI_SCALE_CHANGED")
+near(size(RosettaFrame), 1.15, "at once")
+cvars.userFontScale = "1.2"
+gameEvent("CVAR_UPDATE", "userFontScale", "1.2")
+near(size(RosettaFrame), 1.15 * 1.2, "text size too")
+
+eq(ui.button("200%", RosettaFrame):IsEnabled(), false, "a size that does not fit cannot be chosen")
+has(ui.text(RosettaFrame), "Grey sizes do not fit the screen", "with the reason")
+slash("route track")
+near(size(RosettaRouteFrame), size(RosettaFrame), "the tracker has the same scale")
+slash("route track")
+physical = { 2560, 1600 }
+gameEvent("DISPLAY_SIZE_CHANGED")
+slash("options")
+RosettaDB.scales["2560x1600"].percent = 90
+physical = { 3840, 2160 }
+gameEvent("DISPLAY_SIZE_CHANGED")
+eq(RosettaDB.scales["3840x2160"].percent .. " " .. RosettaDB.scales["2560x1600"].percent, "100 90", "each screen has its own")
+
+-- Every page at every size the game and Rosetta allow.
+for _, scale in ipairs({ 0.65, 0.85, 1.15 }) do
+    gameScale(scale)
+    for _, percent in ipairs({ 80, 100, 150, 200 }) do
+        for _, width in ipairs({ 807, 1600 }) do
+            saved.windowSize, saved.scales = { w = width, h = 547 }, { ["3840x2160"] = { percent = percent } }
+            login(true, saved)
+            slash("")
+            local place = ui.rect(RosettaFrame)
+            assert(place[3] - place[1] <= ui.width + 1 and place[4] - place[2] <= ui.height + 1, "fits the screen")
+            for _, tab in ipairs(ALL) do
+                click(tab)
+                checkLayout(("%s at %d%%, UI scale %s, width %d"):format(tab, percent, scale, width))
+            end
+        end
+    end
+end
+
+-- A 4K television with larger text.
+gameScale(0.85)
+cvars.userFontScale = "1.1429"
+for _, width in ipairs({ 807, 1000 }) do
+    saved.windowSize, saved.scales = { w = width, h = 547 }, nil
+    login(true, saved)
+    slash("ledger")
+    snap("scaled_ledger_" .. width)
+    local cells = line("Silk Cloth").cells
+    eq(cells[3]:IsShown(), width == 1000, "only wide lists have the totals")
+    assert(cells[1]:GetWidth() > 230, "room for names: " .. cells[1]:GetWidth())
+end
 
 realPrint("window tests passed")

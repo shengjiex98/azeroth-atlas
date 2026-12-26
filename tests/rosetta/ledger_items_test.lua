@@ -152,6 +152,11 @@ local function shows(name, side, count, copper, unknown)
     local totals = item(name)[side]
     eq(totals[1] .. " " .. totals[2] .. " " .. totals[3], count .. " " .. copper .. " " .. (unknown or 0), name .. " " .. side)
 end
+local function history(name, action)
+    for _, row in ipairs(ledger.itemHistory(item(name).item, nil)) do
+        if row[2] == action then return row[3] .. "/" .. row[4] end
+    end
+end
 local AUCTION = { bought = true, sold = true, deposit = true, bid = true }
 -- Items must not hold more than their category, and money must add up.
 local function balanced(noItem)
@@ -223,7 +228,7 @@ balanced()
 -- Bids: outbid and refunded, then won.
 C_AuctionHouse.PlaceBid(78, 500)
 pay(-500)
-eq(item("Robe").fees, -500, "an open bid is no purchase")
+eq(item("Robe").net, -500, "an open bid is money spent")
 shows("Robe", "bought", 0, 0)
 MailFrame.shown = true
 fire("MAIL_SHOW")
@@ -238,7 +243,7 @@ inbox = { { subject = "Auction won: Robe", kind = "buyer", item = "Robe", bid = 
 AutoLootMailItem(1)
 TakeInboxItem(1, 1)
 shows("Robe", "bought", 1, -600)
-eq(item("Robe").fees, 0, "a won bid is a purchase")
+eq(item("Robe").net, -600, "a won bid is a purchase")
 balanced()
 
 -- Auction sales -------------------------------------------------------------------
@@ -248,8 +253,8 @@ C_AuctionHouse.ConfirmPostCommodity({ id = 6 }, 2, 10, 300)
 pay(-30)
 C_AuctionHouse.PostItem({ id = 7 }, 2, 1, nil, 5000)
 pay(-44) -- the client's estimate was off
-eq(item("Silk Bolt").fees, -30, "deposit")
-eq(item("Robe").fees, -44, "deposit without an exact amount")
+eq(history("Silk Bolt", "deposit"), "10/-30", "deposit")
+eq(history("Robe", "deposit"), "1/-44", "deposit without an exact amount")
 inbox = {
     { subject = "Auction successful: Silk Bolt", kind = "seller", item = "Silk Bolt", bid = 3000, deposit = 30, cut = 150, count = 10, money = 2880 },
     { subject = "Auction successful: Robe", kind = "seller", item = "Robe", bid = 5000, deposit = 44, cut = 250, money = 4794 },
@@ -260,9 +265,25 @@ AutoLootMailItem(2)
 TakeInboxMoney(3)
 pay(2880)
 pay(4794 + 95) -- two mails in one change
-shows("Silk Bolt", "sold", 10, 2880)
-shows("Robe", "sold", 0, 4794, 1)
-shows("Odd Thing", "sold", 3, 95)
+shows("Silk Bolt", "sold", 10, 3000)
+shows("Robe", "sold", 0, 5000, 1)
+shows("Odd Thing", "sold", 3, 100)
+eq(item("Silk Bolt").net, 2850, "the net is the money")
+eq(history("Silk Bolt", "sold") .. " " .. history("Silk Bolt", "cut") .. " " .. history("Silk Bolt", "returned"),
+    "10/3000 0/-150 0/30", "price, cut and deposit")
+eq(history("Odd Thing", "cut") .. " " .. tostring((history("Odd Thing", "returned"))), "0/-5 nil", "no deposit")
+eq(item("Silk Bolt").unpaid, 0, "the deposit was paid in the ledger")
+-- A deposit from before the ledger was on, partly covered by a later payment that a later sale returns.
+local sums = {}
+book.items["2026-12-01"] = { Old = { sold = { 2, 1150, 0, 1000, 50 } } }
+book.items["2026-12-02"] = { Old = { deposit = { 1, -120, 0 } } }
+book.items["2026-12-03"] = { Old = { sold = { 1, 625, 0, 500, 25 } } }
+for _, row in ipairs(ledger.itemHistory("Old", nil)) do sums[#sums + 1] = row[1]:sub(-2) .. row[2] .. row[4] end
+eq(table.concat(sums, " "), "03sold500 03cut-25 03returned120 03unpaid30 02deposit-120 01sold1000 01cut-50 01unpaid200",
+    "returned deposits without a payment")
+eq(item("Old").unpaid, 230, "their sum")
+eq(item("Old").net, 1655, "are part of the net")
+for _, day in ipairs({ "2026-12-01", "2026-12-02", "2026-12-03" }) do book.items[day] = nil end
 local sale = book.items[date("%Y-%m-%d")][6].sold
 eq(sale[4] .. " " .. sale[5], "3000 150", "gross and cut")
 RosettaDB.ledgerItems["Odd Thing"] = 5
@@ -344,5 +365,53 @@ pay(-900)
 eq(book.training[today].Tailoring, 900, "training by profession")
 eq(book.entries[#book.entries][4], "Bolt of Silk", "training note")
 balanced(1077)
+
+-- Names without an ID -----------------------------------------------------------------
+
+local day = book.items[today]
+day.Gem, day.Bomb, day.Ore, day.Ring = { sold = { 1, 95, 0, 100, 5 } }, { sold = { 1, 95, 0, 100, 5 } },
+    { sold = { 1, 95, 0, 100, 5 } }, { sold = { 1, 95, 0, 100, 5 } }
+eq(item("Gem").item, "Gem", "no ID yet")
+assert(ledger.itemIcon("Gem"):find("QuestionMark", 1, true), "an unknown icon")
+NAMES[50], NAMES[51], NAMES[52], NAMES[53], NAMES[54] = "Gem", "Bomb", "Ore", "Ring", "Unrelated"
+local cached, asked = { [50] = true, [54] = true }, {}
+C_Item.GetItemNameByID = function(id) return (id < 50 or cached[id]) and NAMES[id] or nil end
+C_Item.IsItemDataCachedByID = function(id) return id < 50 or cached[id] == true end
+C_Item.RequestLoadItemDataByID = function(id) asked[#asked + 1] = id end
+C_Item.GetItemIconByID = function(id) return id < 60 and 1000 + id or nil end
+local reads = 0
+C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionID = 202 } end
+C_TradeSkillUI.GetAllRecipeIDs = function() return { 1, 2 } end
+C_TradeSkillUI.GetRecipeSchematic = function(id)
+    reads = reads + 1
+    if id == 2 then error("no such recipe") end
+    return { outputItemID = 51, reagentSlotSchematics = { { reagents = { { itemID = 50 }, { itemID = 54 } } } } }
+end
+fire("TRADE_SKILL_LIST_UPDATE")
+eq(item("Gem").item, 50, "a reagent is identified")
+eq(ledger.resolve("Bomb"), "Bomb", "an item that is not loaded waits")
+eq(table.concat(asked, ","), "51", "and is requested")
+cached[51] = true
+fire("ITEM_DATA_LOAD_RESULT", 51, true)
+eq(item("Bomb").item, 51, "until it is loaded")
+eq(RosettaDB.ledgerItems.Unrelated, nil, "other items are not saved")
+fire("TRADE_SKILL_LIST_UPDATE")
+eq(reads, 2, "a profession is read once")
+local redraws, changed = 0, ledger.changed
+ledger.changed = function() redraws = redraws + 1 end
+advance(1)
+eq(redraws, 1, "the page is drawn again once")
+ledger.changed = changed
+cached[52] = true
+fire("COMMODITY_SEARCH_RESULTS_UPDATED", 52)
+eq(ledger.resolve("Ore"), 52, "an item looked at in the auction house")
+cached[53] = true
+C_AuctionHouse.GetOwnedAuctions = function() return { { itemKey = { itemID = 53 } } } end
+fire("OWNED_AUCTIONS_UPDATED")
+eq(ledger.resolve("Ring"), 53, "the player's own auctions")
+eq(ledger.itemIcon("Ring"), "|T1053:14:14:0:0:64:64:5:59:5:59|t ", "icon")
+day.Wand = { sold = { 1, 95, 0, 100, 5 } }
+C_Item.GetItemInfoInstant = function(id) if id == "Wand" then return 55 end end
+eq(ledger.resolve("Wand"), 55, "an item the client finds by name")
 
 print("ledger items tests passed")
