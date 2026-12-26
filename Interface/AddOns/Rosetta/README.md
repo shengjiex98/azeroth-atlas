@@ -1,6 +1,6 @@
 # Rosetta
 
-Version 1.13.0
+Version 1.14.0
 
 Exports the logged-in character's data to the account SavedVariables file
 `WTF/Account/<account>/SavedVariables/Rosetta.lua`, under `RosettaDB.characters["<Name>-<Realm>"]`.
@@ -23,7 +23,7 @@ Exports the logged-in character's data to the account SavedVariables file
 | `reputation` | factions and standing | `UPDATE_FACTION` |
 | `guide` | current RestedXP guide steps and current step | login and logout |
 | `journal` | recent character events, time and XP totals by map cell | gameplay events and position samples |
-| `summary` | compact journey export for the Azeroth Atlas | `/rosetta export`, `/reload`, and logout |
+| `summary` | compact journey export for the Azeroth Atlas | `/rs export`, `/reload`, and logout |
 | `maps` | each zone's rectangle on its continent map and its world corners (for the lore atlas) | login |
 | `notes` | account-wide notes shared by all characters | edits and slash appends |
 | `spikes` | the last 20 spike reports, from every computer, and the Spikes button position | each report |
@@ -53,12 +53,12 @@ located.
 ## Use
 
 - Data reaches disk only on `/reload`, logout, or exit.
-- `/rosetta` opens the info page (also under Options > AddOns > Rosetta): export status per section.
-- `/rosetta features` opens the list of optional features.
-- `/rosetta snap` (or `/csnap`) rebuilds the snapshot sections and prints per-section cost and errors.
-- `/rosetta export`, or the shortcut `/rx`, opens the selected copy string. A key can be bound under Key Bindings > AddOns > Rosetta. Ctrl+C (Cmd+C on a Mac) copies it and closes the window; paste it into the Azeroth Atlas.
-- `/rosetta journal off` and `/rosetta journal on` pause and resume recording.
-- `/rosetta journal status` (or `/rosetta journal`) shows the journal's event count, cell count, recording state, estimated SavedVariables size, and backfill skip count.
+- `/rs` opens the info page (also under Options > AddOns > Rosetta): export status per section and every command. `/rosetta` works the same; if something else already uses `/rs`, Rosetta says so at login and keeps only `/rosetta`.
+- `/rs features` opens the list of optional features.
+- `/rs snap` rebuilds the snapshot sections and prints per-section cost and errors.
+- `/rs export` opens the selected copy string. A key can be bound under Key Bindings > AddOns > Rosetta. Ctrl+C (Cmd+C on a Mac) copies it and closes the window; paste it into the Azeroth Atlas.
+- `/rs journal off` and `/rs journal on` pause and resume recording.
+- `/rs journal status` (or `/rs journal`) shows the journal's event count, cell count, recording state, estimated SavedVariables size, and backfill skip count.
 - Open the bank and each profession window once to capture `bank` and `recipes`.
 - Read the file as JSON: `python3 tools/sv_to_json.py WTF/Account/<account>/SavedVariables/Rosetta.lua RosettaDB`.
 
@@ -67,7 +67,7 @@ Set `onLogout` only for a section with no refresh event: on a real logout most g
 
 ## Features
 
-`/rosetta features` (or Options > AddOns > Rosetta > Features) lists the optional
+`/rs features` (or Options > AddOns > Rosetta > Features) lists the optional
 features, all off by default. The search box matches every word against names and
 descriptions. A feature whose required addons are not loaded is greyed out with the
 reason. When a change needs a `/reload`, the page says so and shows a Reload UI button.
@@ -94,12 +94,12 @@ run of crafting stops: batch done, bags full, out of materials, moved or attacke
 adds the game's error message if there was one, and also alerts if the logout countdown
 starts while you craft. Runs under 10 seconds stay silent. It never crafts for you.
 
-`/rosetta bell test` plays the alert, even while the feature is off. To hear it while
+`/rs bell test` plays the alert, even while the feature is off. To hear it while
 another window is in front, turn on Sound in Background in the game's audio options.
 
 ### Shopping plan -> CraftProfit
 
-`/rosetta shop` opens a box for a list of materials. Send puts them on CraftProfit's
+`/rs shop` opens a box for a list of materials. Send puts them on CraftProfit's
 shopping list as one entry, "Plan: <name>", in place of the last plan. Recipes you added
 there yourself stay.
 
@@ -119,19 +119,29 @@ itself. Paste a new list after crafting, because used-up materials count as miss
 
 ### Ledger
 
-`/rosetta ledger` shows where gold comes from and goes: a total, one row per category and
+`/rs ledger` shows where gold comes from and goes: a total, one row per category and
 the latest changes, for today, 7 days, 30 days or all time, and for this character or all.
+
+It also records what you pay and get per item, and what you craft. The window does not
+show these yet; they are saved so that no purchase is missed.
 
 A change counts as Auction house, Vendor, Repairs, Training, Mail, Quests, Loot, Flights
 or Trade when the open window, a click or a game event gives the reason, and as Other when
 nothing does. Money from auction sale mail counts as Auction house, with the item name.
-Refunds of outbid auctions count as Mail.
 
 - This is cash flow: materials show as a loss until what you make from them sells.
 - Mail between your own characters is a Transfer and not part of the total. Each character
   must have logged in once with the ledger on, so Rosetta knows its full name.
 - Changes made while the ledger was off are not filed under any category. All shows their sum
   below the list.
+- An item is recorded only when the money changes, from the click or mail that explains
+  the amount. Money that no item explains stays in its category without one.
+- `ledger.items` holds each day's count and money per item: auction purchases, sales (with
+  gross and cut), deposits and bids, and vendor purchases, sales and buybacks. An outbid
+  refund cancels its bid. A won bid becomes a purchase when you collect the item.
+- `ledger.crafts`, `made` and `training` hold crafts per recipe, items made and training
+  cost per profession. `RosettaDB.ledgerRecipes` holds each recipe's reagents.
+- `ledger.errors` holds errors from reading a click. It should stay empty.
 - Totals are kept per day, so trimming the list of latest changes does not alter them.
 - Like all Rosetta data, the ledger is part of one SavedVariables file. If you play on a
   second computer before the file has synced, one computer's changes are replaced; that
@@ -139,7 +149,7 @@ Refunds of outbid auctions count as Mail.
 
 ## Route
 
-Use `/rosetta route` to paste a route and load it for this character. Start with
+Use `/rs route` to paste a route and load it for this character. Start with
 `RSR1` and an optional title, then add up to 300 steps. Blank lines and lines
 starting with `#` are ignored.
 
@@ -158,29 +168,28 @@ in the log, `done ID` for ready to turn in, `turnin ID` for turned in, or
 three quest checks. Add `| optional` to pass a step once a later step is done.
 
 Add `>` lines below a step for a description of up to 2,000 characters
-(`>` alone starts a paragraph), and use `/rr details` to switch between
+(`>` alone starts a paragraph), and use `/rs route details` to switch between
 showing descriptions for the current step (default) and all steps.
 
 A step with a location and no conditions is done within 25 yards, or once a
 later step is done. Use Next for instructions without a location. Click a step
-to revisit it. `/rosetta route next` skips the current step, `/rosetta route prev`
-goes back, and `/rosetta route clear` removes the route.
+to revisit it. `/rs route next` skips the current step, `/rs route prev`
+goes back, and `/rs route clear` removes the route.
 
-Use `/rr` as shorthand for `/rosetta route` with any of the same commands.
 Drag the bottom-right grip to resize, toggle Lock in the title bar or use
-`/rr lock` to keep the window in place, and adjust background opacity with
-Ctrl + mouse wheel or `/rr opacity N` (0–100), even while locked.
+`/rs route lock` to keep the window in place, and adjust background opacity with
+Ctrl + mouse wheel or `/rs route opacity N` (0–100), even while locked.
 
 ## Bag check
 
-- `/rosetta bag` lists obsolete quest items first and bankable items second. For
+- `/rs bag` lists obsolete quest items first and bankable items second. For
   a quest still in the log, the report names the quest to abandon before deleting
   its items. Deletion advice requires a finished QuestieDB index and checks quest
   completion, grey quests and their follow-ups, and explicit RestedXP abandon
   steps. Live quest log matches can protect items while the index builds.
-- `/rosetta bag keep <item link>` toggles an item on the account-wide keep list.
-  `/rosetta bag keep` lists the items you have marked to keep.
-- `/rosetta bag deposit` moves bankable items from normal bags into the open bank
+- `/rs bag keep <item link>` toggles an item on the account-wide keep list.
+  `/rs bag keep` lists the items you have marked to keep.
+- `/rs bag deposit` moves bankable items from normal bags into the open bank
   while out of combat. Quest items, quest starters, consumables, reagents, keys,
   projectiles, and the hearthstone stay in your bags.
 
@@ -192,7 +201,7 @@ slots are free.
 
 Rosetta reads the client's addon profiler every frame and keeps the last
 120 seconds. After a stutter, click the movable **Spikes** button or type
-`/spikes` (also `/rosetta spikes`) to see the last 20 seconds:
+`/rs spikes` to see the last 20 seconds:
 
 - the worst frame per addon, its count of frames over 5 ms, and its total time
 - hitches, frames at least twice the usual frame time, split into addon time and
@@ -200,14 +209,14 @@ Rosetta reads the client's addon profiler every frame and keeps the last
 - the longest frame in each second
 
 The 10 s, 20 s, 60 s and 120 s buttons re-read the same moment over a different
-span, and `/spikes 60` opens at that span. `/spikes button` hides or shows the
+span, and `/rs spikes 60` opens at that span. `/rs spikes button` hides or shows the
 button. The last 20 reports are saved to `RosettaDB.spikes.reports`. Rosetta's
 own time includes the tracker; the report's last line gives the tracker's peak.
 It replaces the standalone Spike Probe addon.
 
 ## Notes
 
-Use `/rn` or `/rosetta note` to toggle the notes window. Add text after either
+Use `/rs note` to toggle the notes window. Add text after the
 command to append a line to the selected note, creating one if needed. With the
 editor focused, shift-click an item, spell, recipe, or quest to insert its link
 at the cursor. Notes are stored in `RosettaDB.notes` in the account SavedVariables

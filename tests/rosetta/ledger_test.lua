@@ -26,7 +26,10 @@ local function advance(seconds)
 end
 
 local hooks = {}
-function hooksecurefunc(name, fn) hooks[name] = fn end
+function hooksecurefunc(_, name, fn)
+    local before = hooks[name]
+    hooks[name] = before and function(...) before(...); fn(...) end or fn
+end
 local function click(name, ...) hooks[name](...) end
 for _, name in ipairs({ "RepairAllItems", "TakeTaxiNode", "TakeInboxMoney", "AutoLootMailItem", "SendMail" }) do
     _G[name] = function() end
@@ -70,7 +73,7 @@ function UnitName() return player[1], player[2] end
 function GetInboxHeaderInfo(i) local m = inbox[i]; return nil, nil, m.sender, m.subject, m.money end
 function GetInboxInvoiceInfo(i) local m = inbox[i]; return m.invoice, m.item end
 C_QuestLog = { GetTitleForQuestID = function(id) return "Quest " .. id end }
-C_AddOns = {}
+C_AddOns, SlashCmdList = {}, {}
 local said = {}
 local realPrint = print
 function print(text) said[#said + 1] = text end
@@ -83,7 +86,7 @@ local function login(key, amount, on)
         record = RosettaDB.characters[key],
         createTextWindow = function() return CreateFrame("Frame"), function() end end,
     }
-    for _, file in ipairs({ "Util.lua", "Features.lua", "Features/Ledger.lua" }) do
+    for _, file in ipairs({ "Util.lua", "Commands.lua", "Features.lua", "Features/Ledger.lua", "Features/LedgerItems.lua" }) do
         assert(loadfile(ADDON_PATH .. file))("Rosetta", ns)
     end
     F, frame = ns.Features, made[1]
@@ -333,7 +336,7 @@ player = { "Uther", "" }
 login("Uther-1", 100000)
 enterWorld(true)
 eq(book().name, "Uther", "no surname")
-ns.ledgerCommand()
+SlashCmdList.ROSETTA("ledger")
 local function shown(text)
     for _, o in ipairs(made) do
         if o.kind == "FontString" and o.text and o.text:find(text, 1, true) then return o end
@@ -360,7 +363,7 @@ for _, o in ipairs(made) do
 end
 assert(shown("Changed while the ledger was off"), "untracked note")
 F.set(feature, false)
-ns.ledgerCommand()
-assert(said[#said]:find("/rosetta features", 1, true), "says how to turn it on")
+SlashCmdList.ROSETTA("ledger")
+assert(said[#said]:find("/rs features", 1, true), "says how to turn it on")
 
 realPrint("ledger tests passed")

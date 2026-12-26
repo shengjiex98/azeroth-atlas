@@ -327,8 +327,4 @@ events:SetScript("OnEvent", function(_, event)
     end
 end)
 
-SLASH_ROSETTASPIKES1 = "/spikes"
-SlashCmdList.ROSETTASPIKES = function(msg)
-    if issecretvalue and issecretvalue(msg) then return end
-    ns.spikesCommand(msg)
-end
+ns.addCommand("spikes", "[seconds | button]", "reports the worst addon spikes of the last 20 s, or shows or hides the Spikes button.", ns.spikesCommand)

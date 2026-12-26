@@ -75,6 +75,7 @@ end
 frame:SetScript("OnEvent", function(_, event, arg1)
     if event == "PLAYER_LOGIN" then
         initRecord()
+        ns.checkSlashCommand()
         QuestItems.schedule(questItemIndexReady)
         ns.initJournal()
         if ns.initRoute then ns.initRoute() end
@@ -171,36 +172,8 @@ local function export()
     end
 end
 
-SLASH_ROSETTA1 = "/rosetta"
-SlashCmdList.ROSETTA = function(msg)
-    if issecretvalue and issecretvalue(msg) then return end
-    local command, args = (msg or ""):match("^%s*(%S+)%s?(.*)$")
-    if command and command:lower() == "note" and ns.noteCommand then return ns.noteCommand(args) end
-    if command and command:lower() == "route" then return ns.routeCommand(args) end
-    if command and command:lower() == "bag" then return BagCheck.command(args) end
-    if command and command:lower() == "spikes" then return ns.spikesCommand(args) end
-    msg = strtrim(msg or ""):lower()
-    if msg == "features" and ns.openFeatures then return ns.openFeatures() end
-    if msg == "bell test" and ns.testCraftBell then return ns.testCraftBell() end
-    if msg == "shop" and ns.shoppingCommand then return ns.shoppingCommand() end
-    if msg == "ledger" and ns.ledgerCommand then return ns.ledgerCommand() end
-    if msg == "snap" then return snapshot() end
-    if msg == "export" then return export() end
-    local journalCommand = msg:match("^journal%s+(.+)$")
-    if (msg == "journal" or journalCommand) and ns.journalCommand then return ns.journalCommand(journalCommand or "status") end
-    if ns.openSettings then ns.openSettings() end
-end
-SLASH_ROSETTASNAP1 = "/csnap"
-SlashCmdList.ROSETTASNAP = snapshot
-
-SLASH_ROSETTAEXPORT1 = "/rx"
-SlashCmdList.ROSETTAEXPORT = export
-
-SLASH_ROSETTAROUTE1 = "/rr"
-SlashCmdList.ROSETTAROUTE = function(msg)
-    if issecretvalue and issecretvalue(msg) then return end
-    return ns.routeCommand(msg)
-end
+ns.addCommand("export", "", "opens the journey summary for the Azeroth Atlas. You can also bind a key to it.", export)
+ns.addCommand("snap", "", "rebuilds the snapshot sections and prints their cost.", snapshot)
 
 -- Bindings.xml calls this global; the key is unbound until the player sets one.
 BINDING_HEADER_ROSETTA = "Rosetta"

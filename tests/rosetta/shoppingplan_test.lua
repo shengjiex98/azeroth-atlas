@@ -11,6 +11,7 @@ end
 
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 C_AddOns = { IsAddOnLoaded = function() return CraftProfit ~= nil end, DoesAddOnExist = function() return false end }
+SlashCmdList = {}
 local said = {}
 local realPrint = print
 function print(text) said[#said + 1] = text end
@@ -55,7 +56,7 @@ local function newSession(on)
         U = { get = function(fn, ...) return fn(...) end },
         createTextWindow = function() return CreateFrame("Frame"), function() end end,
     }
-    for _, file in ipairs({ "Features.lua", "Features/ShoppingPlan.lua" }) do
+    for _, file in ipairs({ "Commands.lua", "Features.lua", "Features/ShoppingPlan.lua" }) do
         assert(loadfile(ADDON_PATH .. file))("Rosetta", ns)
     end
     F = ns.Features
@@ -125,8 +126,8 @@ F.set(feature, false)
 eq(list[-1], nil, "turning it off removes the plan")
 eq(list[7183].n, 2, "and nothing else")
 eq(RosettaDB.shoppingPlan, nil, "nothing left behind")
-ns.shoppingCommand()
-assert(said[#said]:find("/rosetta features", 1, true), "says how to turn it on")
+SlashCmdList.ROSETTA("shop")
+assert(said[#said]:find("/rs features", 1, true), "says how to turn it on")
 eq(#made, 0, "no window while off")
 F.set(feature, true)
 eq(F.error(feature), nil, "on again")
@@ -134,7 +135,7 @@ eq(reagents(), "", "no old plan")
 
 -- Window --------------------------------------------------------------------
 
-ns.shoppingCommand()
+SlashCmdList.ROSETTA("shop")
 local function find(test)
     for _, o in ipairs(made) do if test(o) then return o end end
 end
@@ -151,7 +152,7 @@ edit:SetText("RSL1 Three\n785 41")
 send.scripts.OnClick()
 assert(status.text:find("Sent 1 items", 1, true), "result")
 eq(reagents(), "785x41b", "sent")
-ns.shoppingCommand()
+SlashCmdList.ROSETTA("shop")
 eq(window.shown, false, "the command toggles")
 
 -- A changed or missing CraftProfit.

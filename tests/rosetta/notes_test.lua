@@ -158,7 +158,6 @@ local link = "|cff1eff00|Hitem:2589:0:0|h[Linen Cloth]|h|r"
 local notes = loadAddon("modern")
 eq(RosettaDB, nil, "load defers note storage")
 eq(findFrame("RosettaNotesFrame"), nil, "load defers window creation")
-eq(SLASH_ROSETTANOTE1, "/rn", "slash registration")
 eq(notes.title("\n \r\n" .. link .. "\n30s"), "[Linen Cloth]", "link title")
 eq(notes.title("|cFFFF0000Red|r |cnGREEN_FONT_COLOR:Green|r"), "Red Green", "color codes")
 eq(notes.title("||r is literal"), "|r is literal", "escaped pipe")
@@ -218,7 +217,7 @@ eq(notes.editChipAtCursor("30s ", 4), nil, "price without $ stays text")
 eq(notes.editChipAtCursor("$30s,extra", 5), nil, "punctuation in the middle of a token ignored")
 report("PASS chip syntax, formats, expansion and byte spans")
 
-SlashCmdList.ROSETTANOTE(link .. " Sells for $30s")
+SlashCmdList.ROSETTA("note " .. link .. " Sells for $30s")
 local store = RosettaDB.notes
 local first = store.list[1]
 local firstLine = link .. " Sells for " .. money(3000, "30s")
@@ -385,7 +384,7 @@ edit.HighlightText, edit.insertIsUserInput = nil, nil
 report("PASS chip tooltips, clicks, editor replacement and fallback")
 
 local count = #messages
-SlashCmdList.ROSETTANOTE("Visible Append")
+SlashCmdList.ROSETTA("note " .. "Visible Append")
 eq(edit.text, first.text, "append refreshes the open editor")
 eq(#messages, count + 1, "append while open prints one confirmation")
 findFrame("New").scripts.OnClick()
@@ -418,7 +417,7 @@ report("PASS editor, modern link hook, tooltip, selection and confirmation")
 
 rejectHyperlinks = true
 notes = loadAddon("legacy")
-SlashCmdList.ROSETTANOTE("")
+SlashCmdList.ROSETTA("note " .. "")
 window = findFrame("RosettaNotesFrame")
 edit = findFrame("EditBox")
 eq(window.point[4], 40, "restored X offset")

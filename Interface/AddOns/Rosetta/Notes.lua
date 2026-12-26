@@ -561,9 +561,7 @@ local function noteCommand(msg)
     end
 end
 
-ns.noteCommand = noteCommand
-SLASH_ROSETTANOTE1 = "/rn"
-SlashCmdList.ROSETTANOTE = noteCommand
+ns.addCommand("note", "[text]", "opens Notes, or adds a line to the selected note. $1g20s and @today become chips.", noteCommand)
 
 local function insertLink(link)
     if edit and frame:IsShown() and isText(link) and ns.U.get(edit.HasFocus, edit)
