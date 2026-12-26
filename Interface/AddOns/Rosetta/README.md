@@ -1,6 +1,6 @@
 # Rosetta
 
-Version 1.10.0
+Version 1.11.0
 
 Exports the logged-in character's data to the account SavedVariables file
 `WTF/Account/<account>/SavedVariables/Rosetta.lua`, under `RosettaDB.characters["<Name>-<Realm>"]`.
@@ -85,6 +85,16 @@ Reagent cost and sale price can each use the latest lowest price (default), the 
 median, or the typical lowest price over 30 days. The sale price falls back to the
 30-day typical price when the last scan of an item is over 7 days old. Prices come from
 your faction's auction house, or the neutral one if you viewed that last.
+
+### Craft Bell
+
+Rings three times, flashes the taskbar icon and prints how many crafts finished when a
+run of crafting stops: batch done, bags full, out of materials, moved or attacked. It
+adds the game's error message if there was one, and also alerts if the logout countdown
+starts while you craft. Runs under 10 seconds stay silent. It never crafts for you.
+
+`/rosetta bell test` plays the alert, even while the feature is off. To hear it while
+another window is in front, turn on Sound in Background in the game's audio options.
 
 ## Route
 
