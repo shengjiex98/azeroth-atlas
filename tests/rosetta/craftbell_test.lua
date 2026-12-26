@@ -73,6 +73,7 @@ function PlaySound(sound, channel)
     rings = rings + 1
 end
 function FlashClientIcon() flashes = flashes + 1 end
+function date() return "12:00" end
 C_AddOns, SlashCmdList = {}, {}
 local realPrint = print
 function print(text) said[#said + 1] = text end
@@ -80,8 +81,8 @@ function print(text) said[#said + 1] = text end
 local ns, F, bell
 local function newSession(on)
     now, timers, cast, rings, flashes, said = 0, {}, nil, 0, 0, {}
-    ns = {}
-    for _, file in ipairs({ "Commands.lua", "Features.lua", "Features/CraftBell.lua" }) do
+    ns = { Window = dofile("tests/rosetta/window_stub.lua") }
+    for _, file in ipairs({ "Util.lua", "Commands.lua", "Features.lua", "Features/CraftBell.lua" }) do
         assert(loadfile(ADDON_PATH .. file))("Rosetta", ns)
     end
     F = ns.Features

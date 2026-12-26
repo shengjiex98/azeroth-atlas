@@ -120,6 +120,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         -- Bank contents are readable only while the bank is open; read before the player can close it.
         dirty.bank = nil
         runCollector("bank")
+        ns.Window.refresh("bag")
     end
     if bagEvents[event] then BagCheck.onEvent(event) end
 end)
@@ -140,7 +141,7 @@ for event in pairs(bagEvents) do
     if not eventSections[event] then pcall(frame.RegisterEvent, frame, event) end
 end
 
-local function snapshot()
+function ns.snapshot()
     if not record then return end
     for name in pairs(ns.collectors) do dirty[name] = true end
     flush()
@@ -155,7 +156,7 @@ local function snapshot()
     print("|cff33ff99Rosetta|r /reload or log out to write the data to disk.")
 end
 
-local function export()
+function ns.exportSummary()
     if not record then
         print("|cff33ff99Rosetta|r Character data is still loading.")
         return
@@ -172,10 +173,10 @@ local function export()
     end
 end
 
-ns.addCommand("export", "", "opens the journey summary for the Azeroth Atlas. You can also bind a key to it.", export)
-ns.addCommand("snap", "", "rebuilds the snapshot sections and prints their cost.", snapshot)
+ns.addCommand("export", "", "opens the journey summary for the Azeroth Atlas. You can also bind a key to it.", ns.exportSummary)
+ns.addCommand("snap", "", "rebuilds the snapshot sections and prints their cost.", ns.snapshot)
 
 -- Bindings.xml calls this global; the key is unbound until the player sets one.
 BINDING_HEADER_ROSETTA = "Rosetta"
 BINDING_NAME_ROSETTA_EXPORT = "Export journey summary"
-function RosettaExport() export() end
+function RosettaExport() ns.exportSummary() end

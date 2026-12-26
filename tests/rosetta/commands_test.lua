@@ -3,8 +3,7 @@ local said, SAVED_PRINT = {}, print
 function print(text) said[#said + 1] = text end
 SlashCmdList = {}
 
-local ns = { opened = 0 }
-function ns.openSettings() ns.opened = ns.opened + 1 end
+local ns = { Window = dofile("tests/rosetta/window_stub.lua") }
 assert(loadfile("Interface/AddOns/Rosetta/Commands.lua"))("Rosetta", ns)
 local got
 ns.addCommand("note", "[text]", "help", function(args) got = args end)
@@ -15,7 +14,7 @@ assert(got == "Buy  Silk ", "arguments keep their case and spaces")
 SlashCmdList.ROSETTA("note")
 assert(got == "", "no arguments")
 SlashCmdList.ROSETTA(" ")
-assert(ns.opened == 1, "no command opens the page")
+assert(ns.Window.last() == "toggle nil", "no command opens the window")
 SlashCmdList.ROSETTA("nope")
 assert(said[1]:find("There is no /rs nope", 1, true), "unknown command")
 local secret = "note secret"

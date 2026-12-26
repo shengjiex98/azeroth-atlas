@@ -9,33 +9,7 @@ end
 
 -- Game stand-ins ------------------------------------------------------------
 
-local made = {}
-local methods = {
-    SetScript = function(self, name, fn) self.scripts[name] = fn end,
-    HookScript = function(self, name, fn) self.scripts[name] = fn end,
-    SetText = function(self, v) self.text = v end,
-    GetText = function(self) return self.text or "" end,
-    SetChecked = function(self, v) self.checked = v end,
-    GetChecked = function(self) return self.checked end,
-    SetEnabled = function(self, v) self.enabled = v end,
-    SetShown = function(self, v) self.shown = v end,
-    IsShown = function(self) return self.shown end,
-    Show = function(self) self.shown = true end,
-    Hide = function(self) self.shown = false end,
-    SetHeight = function(self, v) self.height = v end,
-    GetWidth = function() return 600 end,
-    GetStringHeight = function() return 12 end,
-}
-function CreateFrame(kind, name, parent, template)
-    local o = { kind = kind, name = name, parent = parent, template = template, scripts = {}, shown = true }
-    o.CreateFontString = function() return CreateFrame("FontString") end
-    made[#made + 1] = o
-    -- Unlisted frame methods do nothing; lowercase keys are the addon's own fields.
-    return setmetatable(o, { __index = function(_, k)
-        return methods[k] or k:match("^%u") and function() end or nil
-    end })
-end
-
+local ui = dofile("tests/rosetta/wow_ui.lua")
 local loaded, installed = {}, {}
 C_AddOns = {
     IsAddOnLoaded = function(name) return loaded[name] == true end,
@@ -55,15 +29,10 @@ local faction = "Horde"
 function UnitFactionGroup() return faction end
 local reloads = 0
 function ReloadUI() reloads = reloads + 1 end
-local opened
-Settings = {
-    RegisterCanvasLayoutSubcategory = function(_, panel) return { panel = panel, GetID = function() return "features" end } end,
-    OpenToCategory = function(id) opened = id end,
-}
 
 local function newSession(...)
-    local ns = { settingsCategory = {}, addCommand = function() end }
-    for _, file in ipairs({ "Features.lua", ... }) do assert(loadfile(ADDON_PATH .. file))("Rosetta", ns) end
+    local ns = { addCommand = function() end, Window = dofile("tests/rosetta/window_stub.lua") }
+    for _, file in ipairs({ "Util.lua", "Features.lua", ... }) do assert(loadfile(ADDON_PATH .. file))("Rosetta", ns) end
     return ns, ns.Features
 end
 
@@ -279,64 +248,59 @@ _, F = newSession("Features/AHDBPriceSource.lua")
 F.init({ features = { ahdbPriceSource = { on = true } } })
 assert(F.error(F.get("ahdbPriceSource")):find("already has", 1, true), "key taken")
 
--- Settings page -------------------------------------------------------------
+-- Plugins page --------------------------------------------------------------
 
 fakeAddons()
-made = {}
+RosettaDB = {}
 local ns
-ns, F = newSession("Features/AHDBPriceSource.lua", "FeaturesPanel.lua")
+ns, F = newSession("UI.lua", "Features/AHDBPriceSource.lua", "Plugins.lua")
 F.register(needy)
 for i = 1, 40 do F.register(feature(("filler %02d"):format(i))) end
 db = {}
 F.init(db)
-ns.openFeatures()
-eq(opened, "features", "opens the page")
-local panel = made[1]
-panel.scripts.OnShow(panel)
+local tab, page = ns.Window.tabs.plugins, CreateFrame("Frame", nil, UIParent)
+page:SetAllPoints()
+tab.build(page)
+tab.refresh(page)
+ui.settle()
 
-local function find(test)
-    for _, o in ipairs(made) do if test(o) then return o end end
-end
-local function rowOf(def)
-    return find(function(o) return rawget(o, "def") == def and o.shown end)
-end
 local function shownRows()
     local n = 0
-    for _, o in ipairs(made) do if rawget(o, "def") and o.shown then n = n + 1 end end
+    ui.each(page, function(r) if r.def then n = n + 1 end end)
     return n
 end
-local search = find(function(o) return o.template == "SearchBoxTemplate" end)
-local reload = find(function(o) return o.text == "Reload UI" end)
+local function rowOf(def)
+    local found
+    ui.each(page, function(r) if r.def == def then found = r end end)
+    return found
+end
+local filter
+ui.each(page, function(r) if r.kind == "EditBox" then filter = r end end)
 
 eq(shownRows(), 42, "every feature is listed")
-eq(reload.shown, false, "nothing pending")
+eq(ui.button("Reload UI"), nil, "nothing pending")
 local row = rowOf(needy)
 eq(row.check.enabled, false, "blocked features cannot be clicked")
 eq(row.check.checked, true, "but show their state")
 assert(row.detail.text:find("Gone (not installed)", 1, true), "reason is shown")
 
-search:SetText("craftprofit")
-search.scripts.OnTextChanged(search)
+filter:SetText("craftprofit")
 eq(shownRows(), 1, "filtered")
 row = rowOf(F.get("ahdbPriceSource"))
 assert(row.status.text:find("Off", 1, true), "off")
 eq(#row.options, 0, "options are hidden while off")
-row.check.checked = true
-row.check.scripts.OnClick(row.check)
+row.check:Click()
 eq(db.features.ahdbPriceSource.on, true, "click saves")
 assert(row.status.text:find("On", 1, true), "on")
-eq(row.options[1].button.text, "Latest lowest", "option value")
-row.options[1].button.scripts.OnClick()
-eq(row.options[1].button.text, "Latest median", "option changes")
-row.check.checked = false
-row.check.scripts.OnClick(row.check)
+eq(row.options[1].button.label.text, "Latest lowest", "option value")
+row.options[1].button:Click()
+eq(row.options[1].button.label.text, "Latest median", "option changes")
+row.check:Click()
 eq(row.status.text, "Off after /reload", "pending off")
 eq(row.options[1].shown, false, "options hide again")
-search:SetText("filler")
-search.scripts.OnTextChanged(search)
+filter:SetText("filler")
 eq(shownRows(), 40, "other results")
-eq(reload.shown, true, "reload stays offered while the pending feature is filtered out")
-reload.scripts.OnClick()
-eq(reloads, 1, "reload")
+ui.button("Reload UI"):Click()
+eq(reloads, 1, "reload stays offered while the pending feature is filtered out")
 
 print("features tests passed")

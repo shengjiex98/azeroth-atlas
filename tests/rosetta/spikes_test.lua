@@ -64,12 +64,7 @@ C_AddOnProfiler = { GetAddOnMetric = function(name, id)
     return counts[name][id]
 end }
 
-local ns = {}
-function ns.createTextWindow(name)
-    local frame = CreateFrame("Frame", name)
-    frame.shown = false
-    return frame, function() end, frame:CreateFontString()
-end
+local ns = { Window = dofile("tests/rosetta/window_stub.lua") }
 ns.addCommand = function() end
 assert(loadfile(ADDON_PATH .. "Spikes.lua"))("Rosetta", ns)
 local sampler, events = made[1], made[2]
@@ -94,7 +89,7 @@ local reports = RosettaDB.spikes.reports
 local text = reports[1].text
 assert(reports[1].seconds == 20, "default span")
 assert(text:find("Watching 3 addons", 1, true), "skips unloaded addons, watches Rosetta:\n" .. text)
-assert(made.RosettaSpikesFrame.shown, "window shown")
+assert(ns.Window.last() == "open spikes", "tab opened")
 if noLastTime then
     assert(text:find("GearQuestForever: worst 100.0 ms", 1, true), "bucket lower bound:\n" .. text)
     assert(text:find("lower bounds", 1, true), "lower-bound note")
@@ -123,7 +118,7 @@ assert(button.shown == true and not RosettaDB.spikes.hideButton, "button shown")
 C_AddOns.IsAddOnLoaded = function(name) return name ~= "NotLoaded" end
 RosettaDB.spikes.hideButton = true
 made = {}
-assert(loadfile(ADDON_PATH .. "Spikes.lua"))("Rosetta", { addCommand = function() end })
+assert(loadfile(ADDON_PATH .. "Spikes.lua"))("Rosetta", { addCommand = function() end, Window = ns.Window })
 made[2].scripts.OnEvent(made[2], "PLAYER_LOGIN")
 assert(made.RosettaSpikesButton.shown == false, "hidden button stays hidden")
 assert(printed[#printed]:find("Spike Probe is now part of Rosetta", 1, true), "old addon notice")

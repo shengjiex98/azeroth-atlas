@@ -46,8 +46,11 @@ local function fire(event, ...)
     if frame.events[event] then frame.handler(frame, event, ...) end
 end
 
+local ns
+-- Without arguments: what the Bag check tab lists.
 local function slash(args)
-    SlashCmdList.ROSETTA(args or "bag")
+    if not args then return table.concat(ns.BagCheck.report(), "\n") end
+    SlashCmdList.ROSETTA(args)
     return output()
 end
 
@@ -248,7 +251,7 @@ quest(44, -1, "Unknown Level Quest")
 quest(45, 27, "Boundary Quest")
 quest(46, 26, "Guide Drops Chain", { nextQuestInChain = 39 })
 
-local ns = { initJournal = function() end, scheduleQuestBackfill = function() end }
+ns = { initJournal = function() end, scheduleQuestBackfill = function() end, Window = dofile("tests/rosetta/window_stub.lua") }
 for _, file in ipairs({ "Util.lua", "Commands.lua", "QuestItems.lua", "Collectors.lua", "BagCheck.lua", "Core.lua" }) do
     assert(loadfile(ADDON_PATH .. file))("Rosetta", ns)
 end

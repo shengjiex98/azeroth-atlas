@@ -285,15 +285,10 @@ local function clear()
     refresh()
 end
 
-local frame, title, editor, edit, errorText, viewer, scroll, content, prev, nextButton
-local rows, drafting = {}, false
-local grip, lockButton, detailsButton, finishDrag
-local minW, minH, maxW, maxH = 260, 160, 1000, 900
-
-local function validSize(w, h)
-    return type(w) == "number" and w >= minW and w <= maxW
-        and type(h) == "number" and h >= minH and h <= maxH
-end
+-- The tracker stays on the screen while playing; the Route tab of the Rosetta window loads and controls it.
+local UI = ns.UI
+local tracker, scroll, prev, nextButton, lockButton, detailsButton
+local rows = {}
 
 local function opacity()
     local value = RosettaDB.routeOpacity
@@ -305,8 +300,9 @@ local function setOpacity(value)
     value = math.max(0, math.min(100, value))
     local changed = value ~= opacity()
     RosettaDB.routeOpacity = value
-    if frame then frame:SetBackdropColor(0.05, 0.05, 0.05, value / 100) end
+    if tracker then tracker.setBackground(value / 100) end
     if changed then print("Rosetta route opacity: " .. value .. "%") end
+    ns.Window.refresh("route")
 end
 
 local function enableWheel(area)
@@ -323,83 +319,54 @@ end
 
 local function applyLock()
     local locked = RosettaDB.routeLocked == true
-    if locked then finishDrag(frame) end
-    frame:SetMovable(not locked)
-    frame:SetResizable(not locked)
-    if locked then
-        frame:RegisterForDrag()
-        grip:Hide()
-    else
-        frame:RegisterForDrag("LeftButton")
-        grip:Show()
-    end
-    lockButton:SetText(locked and "Unlock" or "Lock")
+    tracker.lock(locked)
+    lockButton.setLabel(locked and "Unlock" or "Lock")
 end
 
 local function toggleLock()
     RosettaDB.routeLocked = RosettaDB.routeLocked ~= true
-    if frame then applyLock() end
+    if tracker then applyLock() end
+    ns.Window.refresh("route")
 end
 
 local function detailsMode()
     return RosettaDB.routeDetails == "all" and "all" or "current"
 end
 
-local function layoutDetails()
-    local width = frame:GetWidth()
-    local compact = width < 340
-    local buttonWidth = compact and 84 or 110
-    local mode = detailsMode()
-    detailsButton:SetWidth(buttonWidth)
-    detailsButton:SetText("Details: " .. (compact and mode == "current" and "1" or mode))
-    title:SetWidth(width - buttonWidth - 116)
-end
-
 local function toggleDetails()
     RosettaDB.routeDetails = detailsMode() == "all" and "current" or "all"
-    if detailsButton then
-        layoutDetails()
-        if saved and not drafting then refresh() end
-    end
+    refresh()
 end
 
 local function makeRow(index)
-    local row = CreateFrame("Button", nil, content)
-    row:SetHighlightTexture("Interface/QuestFrame/UI-QuestTitleHighlight", "ADD")
-    local label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    label:SetPoint("TOPLEFT", 5, -4)
-    label:SetJustifyH("LEFT")
-    row.label = label
-    local description = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    description:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -3)
-    description:SetJustifyH("LEFT")
-    description:SetWordWrap(true)
-    description:SetTextColor(0.8, 0.8, 0.8)
-    row.description = description
+    local row = CreateFrame("Button", nil, scroll.child)
+    UI.fill(row, "hover", "HIGHLIGHT")
+    row.chosen = UI.fill(row, "chosen")
+    row.label = UI.text(row, "normal")
+    row.label:SetPoint("TOPLEFT", 6, -4)
+    row.description = UI.text(row, "small")
+    row.description:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -3)
     row:SetScript("OnClick", function() route.select(index) end)
     rows[index] = row
     return row
 end
 
-refresh = function()
-    if not frame or not frame:IsShown() then return end
-    if not saved or drafting then
-        title:SetText("Rosetta Route")
-        viewer:Hide()
-        editor:Show()
-        edit:SetFocus()
-        return
-    end
-    edit:ClearFocus()
-    editor:Hide()
-    viewer:Show()
+local function title()
+    return saved.title ~= "" and saved.title:gsub("|", "||") or "Route"
+end
+
+local function drawTracker()
+    if not tracker or not tracker:IsShown() then return end
+    if not saved then return tracker:Hide() end
+    if scroll:GetWidth() <= 0 then return end
     local current = saved.current
-    local heading = saved.title ~= "" and saved.title:gsub("|", "||") or "Rosetta Route"
-    title:SetText(("%s   step %d/%d"):format(heading, math.min(current, #steps), #steps))
+    tracker.title:SetText(("%s   %d/%d"):format(title(), math.min(current, #steps), #steps))
     prev:SetEnabled(current > 1)
     nextButton:SetEnabled(current <= #steps)
-    local width = content:GetWidth()
+    local width = scroll:GetWidth()
     local showAll = detailsMode() == "all"
+    detailsButton.setLabel(showAll and "All details" or "Details")
+    detailsButton.choose(showAll)
     local offset, target = 0, 0
     for i, step in ipairs(steps) do
         local row = rows[i] or makeRow(i)
@@ -420,187 +387,147 @@ refresh = function()
         row:SetHeight(math.max(24, height))
         if i == current then
             target = offset
-            row:LockHighlight()
-            row.label:SetTextColor(1, 0.82, 0)
+            row.label:SetTextColor(1, 1, 1)
         else
-            row:UnlockHighlight()
             local shade = i < current and 0.55 or 1
             row.label:SetTextColor(shade, shade, shade)
         end
+        row.chosen:SetShown(i == current)
         row:SetAlpha(step.optional and 0.65 or 1)
         row:Show()
         offset = offset + row:GetHeight()
     end
     for i = #steps + 1, #rows do rows[i]:Hide() end
-    content:SetHeight(offset)
+    scroll.child:SetHeight(math.max(1, offset))
     pcall(scroll.UpdateScrollChildRect, scroll)
     scroll:SetVerticalScroll(math.min(current > #steps and offset or target, scroll:GetVerticalScrollRange()))
 end
 
-local function button(parent, x, label, action)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(52, 22)
-    b:SetPoint(x < 0 and "BOTTOMRIGHT" or "BOTTOMLEFT", x, 12)
-    b:SetText(label)
-    b:SetScript("OnClick", action)
-    return b
+refresh = function()
+    drawTracker()
+    ns.Window.refresh("route")
 end
 
-local function pane()
-    local parent = CreateFrame("Frame", nil, frame)
-    parent:SetAllPoints()
-    return parent
-end
-
-local function makeScroll(parent, name)
-    local area = CreateFrame("ScrollFrame", name, parent, "UIPanelScrollFrameTemplate")
-    area:SetPoint("TOPLEFT", 12, -36)
-    area:SetPoint("BOTTOMRIGHT", -32, 44)
-    enableWheel(area)
-    return area
-end
-
-local function layout()
-    frame:SetScript("OnUpdate", nil)
-    local width = frame:GetWidth()
-    layoutDetails()
-    errorText:SetWidth(width - 100)
-    edit:SetWidth(width - 44)
-    content:SetWidth(width - 44)
-    if saved and not drafting then refresh() end
-end
-
-local function createWindow()
-    local startSizing
-    frame, finishDrag, title, startSizing = ns.createTextWindow("RosettaRouteFrame", "routePosition", "Rosetta Route")
-    frame:SetResizable(true)
-    if not pcall(frame.SetResizeBounds, frame, minW, minH, maxW, maxH) then
-        pcall(frame.SetMinResize, frame, minW, minH)
-        pcall(frame.SetMaxResize, frame, maxW, maxH)
-    end
-    local size = RosettaDB.routeSize
-    if type(size) == "table" and validSize(size.w, size.h) then frame:SetSize(size.w, size.h) end
-    grip = CreateFrame("Button", nil, frame)
-    grip:SetSize(20, 20)
-    grip:SetPoint("BOTTOMRIGHT")
-    local texture = "Interface/ChatFrame/UI-ChatIM-SizeGrabber-"
-    grip:SetNormalTexture(texture .. "Up")
-    grip:SetPushedTexture(texture .. "Down")
-    grip:SetHighlightTexture(texture .. "Highlight")
-    grip:SetScript("OnMouseDown", function(_, mouse)
-        if mouse == "LeftButton" and RosettaDB.routeLocked ~= true then startSizing() end
-    end)
-    grip:SetScript("OnMouseUp", function() finishDrag(frame) end)
-
-    lockButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    lockButton:SetSize(62, 22)
-    lockButton:SetPoint("TOPRIGHT", -34, -7)
-    lockButton:SetScript("OnClick", toggleLock)
-    lockButton:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Lock or unlock moving and resizing")
-        GameTooltip:AddLine("Ctrl + mouse wheel adjusts background opacity.")
-        GameTooltip:Show()
-    end)
-    lockButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    detailsButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    detailsButton:SetHeight(22)
-    detailsButton:SetPoint("RIGHT", lockButton, "LEFT", -4, 0)
-    detailsButton:SetScript("OnClick", toggleDetails)
+local function createTracker()
+    tracker = UI.window({
+        name = "RosettaRouteFrame", title = "Route", width = 360, height = 300, bounds = { 260, 160, 1000, 900 },
+        x = 480, position = "routePosition", size = "routeSize",
+    })
+    scroll = UI.scroll(tracker)
+    scroll.onWidth = drawTracker
+    scroll:SetPoint("TOPLEFT", 10, -38)
+    scroll:SetPoint("BOTTOMRIGHT", -10 - UI.BAR, 40)
+    prev = UI.button(tracker, "Prev", prevStep)
+    nextButton = UI.button(tracker, "Next", nextStep)
+    detailsButton = UI.button(tracker, "Details", toggleDetails)
+    lockButton = UI.button(tracker, "Lock", toggleLock)
+    UI.row({ prev, nextButton, detailsButton, lockButton }, "BOTTOMLEFT", 10, 10)
+    tracker.title:SetPoint("TOPRIGHT", -36, -13)
+    tracker.title:SetWordWrap(false)
+    enableWheel(scroll)
+    enableWheel(tracker)
+    tracker:HookScript("OnHide", function() ns.Window.refresh("route") end)
     applyLock()
     setOpacity(opacity())
-    enableWheel(frame)
-    title:ClearAllPoints()
-    title:SetPoint("TOPLEFT", 12, -12)
-    title:SetMaxLines(1)
-    editor = pane()
-    local box = makeScroll(editor, "RosettaRouteEditorScrollFrame")
-    box:EnableMouse(true)
-    box:SetScript("OnMouseDown", function() edit:SetFocus() end)
-    edit = CreateFrame("EditBox", nil, box)
-    edit:SetMultiLine(true)
-    edit:SetAutoFocus(false)
-    edit:EnableMouse(true)
-    edit:SetFontObject(ChatFontNormal)
-    edit:SetMaxLetters(0)
-    edit:EnableMouseWheel(true)
-    edit:SetScript("OnMouseWheel", function(_, delta)
-        box:GetScript("OnMouseWheel")(box, delta)
-    end)
-    edit:SetScript("OnEscapePressed", function() frame:Hide() end)
-    edit:SetScript("OnCursorChanged", ns.scrollEditCursor)
-    box:SetScrollChild(edit)
-    errorText = editor:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    errorText:SetPoint("BOTTOMLEFT", 72, 16)
-    errorText:SetJustifyH("LEFT")
-    errorText:SetTextColor(1, 0.3, 0.3)
-    button(editor, 12, "Load", function()
-        -- Edit boxes can escape literal pipes on paste.
-        local text = get(edit.GetText, edit) or ""
-        local ok, err = route.load(text)
-        if not ok and text:find("||", 1, true) then
-            ok, err = route.load((text:gsub("||", "|")))
-        end
-        if not ok then
-            errorText:SetText(err)
-            return
-        end
-        edit:SetText("")
-        errorText:SetText("")
-        if drafting then
-            drafting = false
-            refresh()
-        end
-    end)
-
-    viewer = pane()
-    scroll = makeScroll(viewer, "RosettaRouteListScrollFrame")
-    content = CreateFrame("Frame", nil, scroll)
-    content:SetHeight(1)
-    scroll:SetScrollChild(content)
-    prev = button(viewer, 10, "Prev", prevStep)
-    nextButton = button(viewer, 68, "Next", nextStep)
-    button(viewer, -82, "New", function()
-        drafting = true
-        edit:SetText("")
-        errorText:SetText("")
-        refresh()
-    end)
-    button(viewer, -24, "Clear", clear)
-    layout()
-    frame:HookScript("OnSizeChanged", function(self, w, h)
-        if not validSize(w, h) then return end
-        RosettaDB.routeSize = { w = w, h = h }
-        self:SetScript("OnUpdate", layout)
-    end)
-    frame:SetScript("OnHide", function(self)
-        drafting = false
-        edit:ClearFocus()
-        finishDrag(self)
-    end)
 end
+
+local function showTracker()
+    if not tracker then createTracker() end
+    tracker:Show()
+    refresh()
+end
+
+local function toggleTracker()
+    if tracker and tracker:IsShown() then
+        tracker:Hide()
+    elseif saved then
+        showTracker()
+    else
+        ns.Window.open("route")
+    end
+end
+
+local function loadFrom(page)
+    -- Edit boxes can escape literal pipes on paste.
+    local text = get(page.area.edit.GetText, page.area.edit) or ""
+    local ok, err = route.load(text)
+    if not ok and text:find("||", 1, true) then
+        ok, err = route.load((text:gsub("||", "|")))
+    end
+    page.message:SetText(ok and "" or err)
+    if not ok then return end
+    page.area.edit:SetText("")
+    showTracker()
+end
+
+ns.Window.addTab({
+    key = "route", name = "Route", icon = "INV_Misc_Map_01",
+    settings = { "Route tracker window", "Route tracker lock", "Route tracker background", "Route step details" },
+    build = function(page)
+        page.track = UI.button(page, "", toggleTracker, 100)
+        page.track:SetPoint("TOPRIGHT")
+        page.track.choose(true)
+        page.status = UI.text(page, "normal")
+        UI.across(page.status, -42)
+        page.status:SetWordWrap(false)
+        page.step = UI.text(page, "small", "dim")
+        UI.across(page.step, -62)
+        page.step:SetWordWrap(false)
+
+        page.prev, page.next = UI.button(page, "Prev", prevStep), UI.button(page, "Next", nextStep)
+        page.clear = UI.button(page, "Clear", clear)
+        page.lock = UI.button(page, "Lock tracker", toggleLock, 100)
+        page.details = UI.button(page, "", toggleDetails, 170)
+        page.less = UI.button(page, "-", function() setOpacity(opacity() - 10) end, UI.CONTROL)
+        page.more = UI.button(page, "+", function() setOpacity(opacity() + 10) end, UI.CONTROL)
+        UI.row({ page.prev, page.next, page.clear, page.lock, page.details, page.less, page.more }, "TOPLEFT", 0, -86)
+        page.opacity = UI.text(page, "small", "dim")
+        page.opacity:SetPoint("LEFT", page.more, "RIGHT", 8, 0)
+
+        local hint = UI.text(page, "small", "dim")
+        hint:SetPoint("TOPLEFT", 0, -124)
+        hint:SetText("Paste a route here to load it for this character.")
+        page.area = UI.textArea(page, ns.Window.close)
+        page.area:SetPoint("TOPLEFT", 0, -142)
+        page.area:SetPoint("BOTTOMRIGHT", 0, UI.CONTROL + UI.GAP)
+        local load = UI.button(page, "Load", function() loadFrom(page) end)
+        load:SetPoint("BOTTOMLEFT")
+        page.message = UI.text(page, "small")
+        page.message:SetPoint("BOTTOMLEFT", 70, 6)
+        page.message:SetPoint("BOTTOMRIGHT", 0, 6)
+        page.message:SetTextColor(1, 0.38, 0.38)
+    end,
+    refresh = function(page)
+        local step = saved and steps[saved.current]
+        page.status:SetText(not saved and "No route loaded"
+            or ("%s   step %d/%d"):format(title(), math.min(saved.current, #steps), #steps))
+        page.step:SetText(step and step.text or saved and "Route finished" or "")
+        page.track.setLabel(tracker and tracker:IsShown() and "Hide tracker" or "Show tracker")
+        page.track:SetEnabled(saved ~= nil)
+        page.prev:SetEnabled(saved ~= nil and saved.current > 1)
+        page.next:SetEnabled(step ~= nil)
+        page.clear:SetEnabled(saved ~= nil)
+        page.lock.choose(RosettaDB.routeLocked == true)
+        page.details.setLabel(detailsMode() == "all" and "Details: every step" or "Details: current step")
+        page.opacity:SetText(("Tracker background %d%%"):format(opacity()))
+    end,
+})
 
 function ns.routeCommand(args)
     if not ns.record then return end
     local command = trim(args or ""):lower()
+    if command == "" then return ns.Window.toggle("route") end
+    if command == "track" then return toggleTracker() end
     if command == "next" then return nextStep() end
     if command == "prev" then return prevStep() end
     if command == "clear" then return clear() end
     if command == "lock" then return toggleLock() end
     if command == "details" then return toggleDetails() end
     local value = command:match("^opacity%s+(.+)$")
-    if value or command == "opacity" then
-        local n = tonumber(value)
-        if n and n == n then return setOpacity(n) end
-        return print("Usage: /rs route opacity 0-100")
-    end
-    if not frame then createWindow() end
-    if frame:IsShown() then
-        frame:Hide()
-    else
-        frame:Show()
-        refresh()
-    end
+    local n = tonumber(value)
+    if n and n == n then return setOpacity(n) end
+    print("Usage: /rs route track, next, prev, clear, lock, details, or opacity 0-100")
 end
 
-ns.addCommand("route", "[next | prev | clear | lock | details | opacity N]", "opens the route window or controls it.", ns.routeCommand)
+ns.addCommand("route", "[track | next | prev | clear | lock | details | opacity N]",
+    "opens the Route tab, shows or hides the tracker, or controls it.", ns.routeCommand)

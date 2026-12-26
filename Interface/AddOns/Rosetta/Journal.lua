@@ -385,5 +385,29 @@ end
 
 ns.addCommand("journal", "[off | on | status]", "controls the journal or shows its status.", function(args)
     args = strtrim(args):lower()
-    ns.journalCommand(args ~= "" and args or "status")
+    if args == "" then return ns.Window.toggle("journal") end
+    ns.journalCommand(args)
 end)
+
+ns.Window.addTab({
+    key = "journal", name = "Journal", icon = "INV_Misc_Book_09", settings = { "Record the journal" },
+    build = function(page)
+        local UI = ns.UI
+        page.record = UI.check(page, function(self)
+            ns.journalCommand(self:GetChecked() and "on" or "off")
+            ns.Window.refresh("journal")
+        end)
+        page.record:SetPoint("TOPLEFT", 0, -44)
+        local label = UI.text(page, "normal")
+        label:SetPoint("LEFT", page.record, "RIGHT", 10, 0)
+        label:SetText("Record this character's journey")
+        page.status = UI.text(page, "small", "dim")
+        UI.across(page.status, -74)
+        page.status:SetSpacing(4)
+    end,
+    refresh = function(page)
+        page.record:SetChecked(journal ~= nil and journal.enabled)
+        page.status:SetText("Travel, quests, levels, kills and time per map area. The Azeroth Atlas draws your journey "
+            .. "from it. Pause it to keep a stretch out.\n\n" .. ns.journalStatus())
+    end,
+})

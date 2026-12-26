@@ -15,47 +15,16 @@ local function eq(actual, expected, label)
     end
 end
 
-function CreateFrame(kind, name, parent)
-    local frame = { kind = kind, name = name, parent = parent, events = {}, scripts = {}, shown = true }
-    function frame:RegisterEvent(event)
+local ui = dofile("tests/rosetta/wow_ui.lua")
+local createFrame = CreateFrame
+function CreateFrame(kind, name, parent, ...)
+    local frame = createFrame(kind, name, parent, ...)
+    local register = frame.RegisterEvent
+    frame.RegisterEvent = function(self, event)
         if event == "PLAYER_PVP_KILLS_CHANGED" and state.noHKEvent then error("unknown event") end
         assert(event ~= "COMBAT_LOG_EVENT_UNFILTERED", "journal must not use combat log events")
-        self.events[event] = true
+        register(self, event)
     end
-    function frame:SetScript(script, callback)
-        self.scripts[script] = callback
-    end
-    function frame:CreateFontString()
-        local label = {}
-        function label:SetPoint() end
-        function label:SetJustifyH() end
-        function label:SetJustifyV() end
-        function label:SetSpacing() end
-        function label:SetText(text)
-            self.text = text
-            state.settingsText = text
-        end
-        self.label = label
-        return label
-    end
-    for _, method in ipairs({ "SetSize", "SetPoint", "SetFrameStrata", "SetBackdrop", "SetBackdropColor",
-        "SetClampedToScreen", "EnableMouse", "RegisterForDrag", "SetAutoFocus", "SetFontObject",
-        "SetScrollChild", "StartMoving", "StopMovingOrSizing", "SetCursorPosition", "SetVerticalScroll" }) do
-        frame[method] = function() end
-    end
-    function frame:SetMovable(movable) self.movable = movable end
-    function frame:GetName() return self.name end
-    function frame:GetParent() return self.parent end
-    function frame:Show() self.shown = true end
-    function frame:Hide()
-        self.shown = false
-        if self.scripts.OnHide then self.scripts.OnHide(self) end
-    end
-    function frame:SetMultiLine(multiline) self.multiline = multiline end
-    function frame:SetText(text) self.text = text end
-    function frame:SetFocus() self.focus = true end
-    function frame:ClearFocus() self.focus = false end
-    function frame:HighlightText() self.highlighted = self.text end
     frames[#frames + 1] = frame
     return frame
 end
@@ -332,11 +301,17 @@ local cellCount = 0
 for _ in pairs(cells) do cellCount = cellCount + 1 end
 local status = ("%d events, %d cells, recording enabled"):format(#events, cellCount)
 assert(slash("status"):find(status, 1, true))
-for _, frame in ipairs(frames) do
-    if frame.name == "Rosetta" then frame.scripts.OnShow() end
-end
-assert(state.settingsText:find("journal: " .. status, 1, true))
-report("PASS journal off, on, status and Settings")
+SlashCmdList.ROSETTA("journal")
+assert(ui.text(RosettaFrame):find(status, 1, true), "status on the Journal tab")
+local toggle
+ui.each(RosettaFrame, function(r) if r.kind == "CheckButton" then toggle = r end end)
+toggle:Click()
+eq(journal.enabled, false, "the check box pauses")
+toggle:Click()
+eq(journal.enabled, true, "and resumes")
+RosettaFrame:Hide()
+messages = {}
+report("PASS journal off, on, status and tab")
 
 local realTime = time
 function time() error("first journal failure") end
@@ -497,47 +472,33 @@ C_QuestLog.GetInfo = function(index) return { questID = log[index] } end
 ns.record.quests = {}
 ns.record.summary = nil
 SlashCmdList.ROSETTA("export")
-local exportFrame, edit, close
-for _, frame in ipairs(frames) do
-    if frame.name == "RosettaExportFrame" then exportFrame = frame end
-    if frame.kind == "EditBox" then edit = frame end
-    if frame.kind == "Button" then close = frame end
-end
 eq(ns.record.summary, transport, "export saves the summary")
-assert(exportFrame.movable and exportFrame.shown and edit.multiline and edit.focus)
-eq(UISpecialFrames[1], exportFrame.name, "frame closes with Escape when EditBox loses focus")
-eq(exportFrame.label.text, "Ctrl+C copies and closes. Paste into the Azeroth Atlas.", "copy hint")
+local edit = ui.focus
 eq(edit.text, transport, "copy text")
 eq(edit.highlighted, transport, "copy selection")
-edit.scripts.OnEscapePressed(edit)
-assert(not exportFrame.shown and not edit.focus)
-SlashCmdList.ROSETTA("export")
-eq(close.text, "Close", "close label")
-close.scripts.OnClick(close)
-assert(not exportFrame.shown)
+assert(ui.text(RosettaFrame):find("Ctrl+C copies and closes the window. Paste into the Azeroth Atlas.", 1, true), "copy hint")
+ui.escape()
+assert(not RosettaFrame.shown and not ui.focus, "Esc closes")
 SlashCmdList.ROSETTA("export")
 edit.scripts.OnKeyDown(edit, "C")
 advance(0)
-assert(exportFrame.shown, "plain C does not close")
+assert(RosettaFrame.shown, "plain C does not close")
 for _, modifier in ipairs({ "IsControlKeyDown", "IsMetaKeyDown" }) do
     SlashCmdList.ROSETTA("export")
     _G[modifier] = function() return true end
     edit.scripts.OnKeyDown(edit, "C")
-    assert(exportFrame.shown, modifier .. ": copy happens before the frame closes")
+    assert(RosettaFrame.shown, modifier .. ": copy happens before the window closes")
     advance(0)
-    assert(not exportFrame.shown, modifier .. ": copy closes the frame")
+    assert(not RosettaFrame.shown, modifier .. ": copy closes the window")
     _G[modifier] = nil
 end
-SlashCmdList.ROSETTA("export")
-assert(exportFrame.shown, "/rs export opens the export")
-exportFrame:Hide()
 RosettaExport()
-assert(exportFrame.shown, "key binding opens the export")
-exportFrame:Hide()
+assert(RosettaFrame.shown, "key binding opens the export")
+RosettaFrame:Hide()
 log = {}
 SlashCmdList.ROSETTA("export")
 assert(not decode(ns.record.summary):find("\nO|", 1, true), "empty log omitted even before collector debounce")
-exportFrame:Hide()
+RosettaFrame:Hide()
 report("PASS export saves, selects, and closes, including on copy; /rs export and the key binding open it")
 
 local labels = journal.summaryIndex.labels

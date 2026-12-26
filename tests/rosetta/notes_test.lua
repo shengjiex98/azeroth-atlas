@@ -2,7 +2,7 @@ local ADDON_PATH = "Interface/AddOns/Rosetta/"
 local now = 1700000000
 local localDay = "2026-11-26"
 local report = print
-local frames, hooks, messages, popup
+local hooks, messages, popup
 local rejectHyperlinks = false
 local secret = "secret text"
 
@@ -12,81 +12,36 @@ local function eq(actual, expected, label)
     end
 end
 
-local frameMethods = {}
-for _, method in ipairs({
-    "RegisterEvent", "SetJustifyH", "SetJustifyV", "SetSpacing", "SetWordWrap", "SetMaxLines",
-    "SetBackdrop", "SetBackdropColor", "SetClampedToScreen", "EnableMouse", "RegisterForDrag",
-    "SetAutoFocus", "SetHighlightTexture", "SetFontObject", "StartMoving", "StopMovingOrSizing",
-}) do
-    frameMethods[method] = function() end
-end
-
-function frameMethods:SetScript(event, callback) self.scripts[event] = callback end
-function frameMethods:SetSize(width, height) self.width, self.height = width, height end
-function frameMethods:SetWidth(width) self.width = width end
-function frameMethods:SetHeight(height) self.height = height end
-function frameMethods:GetHeight() return self.height or 332 end
-function frameMethods:SetPoint(...) self.point = { ... } end
-function frameMethods:SetFrameStrata(strata) self.strata = strata end
-function frameMethods:SetMovable(movable) self.movable = movable end
-function frameMethods:GetName() return self.name end
-function frameMethods:GetCenter() return self.x, self.y end
-function frameMethods:SetScrollChild(child) self.child = child end
-function frameMethods:SetVerticalScroll(offset) self.scroll = offset end
-function frameMethods:GetVerticalScroll() return self.scroll or 0 end
-function frameMethods:GetVerticalScrollRange() return 800 end
-function frameMethods:SetMultiLine(multiline) self.multiline = multiline end
-function frameMethods:SetMaxLetters(maxLetters) self.maxLetters = maxLetters end
-function frameMethods:SetCursorPosition(cursor)
+local ui = dofile("tests/rosetta/wow_ui.lua")
+local createFrame = CreateFrame
+-- Adds the text cursor, the selection and OnTextChanged's second argument to edit boxes.
+local editMethods = {}
+function editMethods:SetCursorPosition(cursor)
     self.cursor, self.highlightStart, self.highlightStop = cursor, nil, nil
 end
-function frameMethods:GetCursorPosition() return self.cursor or 0 end
-function frameMethods:HighlightText(start, stop)
+function editMethods:HighlightText(start, stop)
     self.highlightStart, self.highlightStop = start, stop
     self.lastHighlight = { start, stop }
 end
-function frameMethods:GetText() return self.text end
-function frameMethods:SetText(text, userInput)
-    self.text = text
-    if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self, userInput or false) end
-end
-function frameMethods:Insert(text)
+function editMethods:Insert(text)
     self.insertions = (self.insertions or 0) + 1
     local start = self.highlightStart or self:GetCursorPosition()
     local stop = self.highlightStop or start
     self:SetCursorPosition(start + #text)
     self:SetText(self.text:sub(1, start) .. text .. self.text:sub(stop + 1), self.insertIsUserInput)
 end
-function frameMethods:SetFocus() self.focus = true end
-function frameMethods:ClearFocus() self.focus = false end
-function frameMethods:HasFocus() return self.focus end
-function frameMethods:SetEnabled(enabled) self.enabled = enabled end
-function frameMethods:LockHighlight() self.highlighted = true end
-function frameMethods:UnlockHighlight() self.highlighted = false end
-function frameMethods:Show() self.shown = true end
-function frameMethods:IsShown() return self.shown end
-function frameMethods:Hide()
-    self.shown = false
-    if self.scripts.OnHide then self.scripts.OnHide(self) end
-end
-function frameMethods:SetHyperlinksEnabled(enabled)
+function editMethods:SetHyperlinksEnabled(enabled)
     if rejectHyperlinks then error("unsupported") end
     self.hyperlinks = enabled
 end
-function frameMethods:CreateFontString()
-    self.label = setmetatable({ scripts = {} }, { __index = frameMethods })
-    return self.label
-end
-
 function CreateFrame(kind, name, parent)
-    local frame = setmetatable({
-        kind = kind, name = name, parent = parent, shown = true, scripts = {},
-    }, { __index = frameMethods })
-    frames[#frames + 1] = frame
+    local frame = createFrame(kind, name, parent)
+    if kind == "EditBox" then
+        for key, method in pairs(editMethods) do frame[key] = method end
+    end
     return frame
 end
 
-UIParent = { GetCenter = function() return 600, 400 end }
 GameTooltip = {}
 function GameTooltip:SetOwner(owner) self.owner = owner end
 function GameTooltip:IsOwned(owner) return self.owner == owner end
@@ -129,7 +84,10 @@ local function secureHook(target, method, callback)
 end
 
 local function loadAddon(linkAPI)
-    frames, hooks, messages, popup = {}, {}, {}, nil
+    if RosettaFrame then RosettaFrame:Hide() end
+    if RosettaNotesFrame then RosettaNotesFrame:Hide() end
+    RosettaFrame, RosettaNotesFrame = nil, nil
+    hooks, messages, popup = {}, {}, nil
     SlashCmdList, UISpecialFrames, StaticPopupDialogs = {}, {}, {}
     hooksecurefunc = secureHook
     ChatFrameUtil, ChatEdit_InsertLink = nil, nil
@@ -145,19 +103,20 @@ local function loadAddon(linkAPI)
         local file = line:match("^(%S+%.lua)%s*$")
         if file then assert(loadfile(ADDON_PATH .. file))("Rosetta", ns) end
     end
+    ns.record = {}
     return ns.notes
 end
 
-local function findFrame(name)
-    for _, frame in ipairs(frames) do
-        if frame.name == name or frame.kind == name or frame.text == name then return frame end
-    end
+local function editor(window)
+    local found
+    ui.each(window, function(r) if r.kind == "EditBox" and r.multiline then found = r end end)
+    return found
 end
 
 local link = "|cff1eff00|Hitem:2589:0:0|h[Linen Cloth]|h|r"
 local notes = loadAddon("modern")
 eq(RosettaDB, nil, "load defers note storage")
-eq(findFrame("RosettaNotesFrame"), nil, "load defers window creation")
+eq(RosettaFrame, nil, "load defers window creation")
 eq(notes.title("\n \r\n" .. link .. "\n30s"), "[Linen Cloth]", "link title")
 eq(notes.title("|cFFFF0000Red|r |cnGREEN_FONT_COLOR:Green|r"), "Red Green", "color codes")
 eq(notes.title("||r is literal"), "|r is literal", "escaped pipe")
@@ -226,7 +185,7 @@ eq(store.selected, first.id, "new note selected")
 eq(first.created, now, "creation timestamp")
 eq(#messages, 1, "one confirmation")
 assert(messages[1]:find('"[Linen Cloth] Sells for 30s"', 1, true), "confirmation names the note")
-eq(findFrame("RosettaNotesFrame"), nil, "append defers window creation")
+eq(RosettaFrame, nil, "append defers window creation")
 
 now = now + 1
 local second = notes.create()
@@ -276,16 +235,12 @@ report("PASS malformed SavedVariables recovery")
 
 RosettaDB.notes = nil
 SlashCmdList.ROSETTA("NOTE")
-local window = assert(findFrame("RosettaNotesFrame"))
-local edit = assert(findFrame("EditBox"))
-local scroll = assert(findFrame("RosettaNotesEditorScrollFrame"))
-assert(window.shown and window.movable and edit.multiline, "notes window opens")
-eq(window.strata, "DIALOG", "dialog strata")
-eq(UISpecialFrames[1], window.name, "Escape registration")
-eq(edit.maxLetters, 0, "no letter limit")
-eq(findFrame("Delete").enabled, false, "delete disabled for an empty list")
-scroll.scripts.OnMouseDown(scroll, "LeftButton")
-assert(edit.focus, "clicking below text focuses editor")
+local window = assert(RosettaFrame)
+local edit = assert(editor(window), "the Notes tab opens")
+eq(ui.button("Delete").enabled, false, "delete disabled for an empty list")
+local area = edit.scroll:GetParent()
+area.scripts.OnMouseDown(area, "LeftButton")
+assert(edit:HasFocus(), "clicking below text focuses editor")
 edit:SetText("AB", true)
 store = RosettaDB.notes
 first = store.list[1]
@@ -380,36 +335,31 @@ edit:SetText("Price $30s ", true)
 eq(edit.text, "Price $30s ", "client selection mismatch restores the typed text")
 eq(first.text, edit.text, "client selection mismatch saves the typed text")
 eq(edit.cursor, 11, "client selection mismatch restores the cursor")
-edit.HighlightText, edit.insertIsUserInput = nil, nil
+edit.HighlightText, edit.insertIsUserInput = highlight, nil
 report("PASS chip tooltips, clicks, editor replacement and fallback")
 
 local count = #messages
 SlashCmdList.ROSETTA("note " .. "Visible Append")
 eq(edit.text, first.text, "append refreshes the open editor")
 eq(#messages, count + 1, "append while open prints one confirmation")
-findFrame("New").scripts.OnClick()
+ui.button("New"):Click()
 eq(edit.text, "", "new note clears the editor")
 local newId = store.selected
-findFrame("Delete").scripts.OnClick()
+ui.button("Delete"):Click()
 eq(#store.list, 2, "delete waits for confirmation")
 eq(popup.data, newId, "the prompt captures the note ID")
-local list = findFrame("RosettaNotesListScrollFrame").child
-for _, row in ipairs(frames) do
-    if row.parent == list and row.noteId == first.id then
-        row.scripts.OnClick(row)
-        assert(row.highlighted, "clicked note is highlighted")
-    end
-end
+local row
+ui.each(window, function(r) if r.noteId == first.id then row = r end end)
+row:Click()
+assert(row.chosen.shown, "clicked note is highlighted")
 StaticPopupDialogs[popup.which].OnAccept(nil, popup.data)
 eq(#store.list, 1, "confirmation deletes the original note")
 eq(store.selected, first.id, "confirmation preserves a different selection")
 eq(edit.text, first.text, "confirmed deletion refreshes editor")
 
-window.scripts.OnDragStart(window)
-window.x, window.y = 640, 430
-window.scripts.OnDragStop(window)
-edit.scripts.OnEscapePressed()
-assert(not window.shown and not edit.focus, "Escape closes the window and clears focus")
+edit:SetFocus()
+ui.escape()
+assert(not window.shown and not edit:HasFocus(), "Escape closes the window and clears focus")
 local beforeCloseLink = edit.insertions
 ChatFrameUtil.InsertLink(link)
 eq(edit.insertions, beforeCloseLink, "closed editor ignores links")
@@ -418,10 +368,11 @@ report("PASS editor, modern link hook, tooltip, selection and confirmation")
 rejectHyperlinks = true
 notes = loadAddon("legacy")
 SlashCmdList.ROSETTA("note " .. "")
-window = findFrame("RosettaNotesFrame")
-edit = findFrame("EditBox")
-eq(window.point[4], 40, "restored X offset")
-eq(window.point[5], 30, "restored Y offset")
+RosettaDB.notesPosition = { x = 40, y = 30 }
+ui.button("Open in own window"):Click()
+edit = editor(RosettaNotesFrame)
+eq(select(4, RosettaNotesFrame:GetPoint()), 40, "restored X offset")
+eq(select(5, RosettaNotesFrame:GetPoint()), 30, "restored Y offset")
 eq(edit.scripts.OnHyperlinkEnter, nil, "unsupported hyperlink API is skipped")
 eq(table.concat(hooks, ","), "ChatEdit_InsertLink", "legacy hook fallback")
 edit:SetFocus()
@@ -429,8 +380,9 @@ local quest = "|Hquest:33:1|h[Wolves Across the Border]|h"
 ChatEdit_InsertLink(quest)
 eq(edit.insertions, 1, "legacy path inserts once")
 eq(edit.text, quest .. first.text, "legacy hook preserves non-item links")
+RosettaNotesFrame:Hide()
 SlashCmdList.ROSETTA("note  ")
-assert(not window.shown, "either command can close the window")
+assert(not RosettaFrame.shown, "the command closes the tab again")
 loadAddon()
 eq(#hooks, 0, "missing link APIs are harmless")
 report("PASS position restoration, legacy link hook and optional APIs")

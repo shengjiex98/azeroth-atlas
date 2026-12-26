@@ -1,4 +1,4 @@
--- Records every change of the character's money by category and shows it in a window.
+-- Records every change of the character's money by category. LedgerTab.lua shows it.
 --
 -- Saved per character in RosettaDB.characters[key].ledger:
 --   name       full character name, to recognize mail between the player's own characters
@@ -21,16 +21,14 @@ local LINGER = 1        -- seconds a payment can arrive after its window closed
 local CUE_WINDOW = 1.5  -- seconds between looting or a quest turn-in and its money, in either order
 local EXPECT_WINDOW = 10 -- seconds a click's exact amount stays expected
 
-local ledger = {}
-ns.ledger = ledger
+local ledger = ns.ledger
 
 local CATEGORIES = {
     { "auction", "Auction house" }, { "vendor", "Vendor" }, { "repairs", "Repairs" }, { "training", "Training" },
     { "mail", "Mail" }, { "quests", "Quests" }, { "loot", "Loot" }, { "flights", "Flights" }, { "trade", "Trade" },
     { "other", "Other" }, { "transfer", "Transfer" },
 }
-local NAMES = {}
-for _, category in ipairs(CATEGORIES) do NAMES[category[1]] = category[2] end
+ledger.categories = CATEGORIES
 
 local WINDOWS = {
     MERCHANT_SHOW = { "vendor", "MerchantFrame", "MERCHANT_CLOSED" },
@@ -45,7 +43,6 @@ local active, hooked = false, false
 local current, closedAt         -- last opened window, and when it closed
 local cues, expected = {}, {}   -- time-based and exact-amount reasons for the next change
 local undecided = {}            -- changes waiting for a cue
-local refresh                   -- redraws the window, if there is one
 
 -- Recording -----------------------------------------------------------------
 
@@ -102,7 +99,7 @@ local function decide(all)
         end
         save(category, change.amount, change.at, { note = note })
     end
-    refresh()
+    ledger.changed()
 end
 
 local function openWindow()
@@ -181,19 +178,19 @@ local function moneyChanged()
         cues.sent = nil
         save("transfer", -sent.money, time(), { note = sent.note })
         if amount + sent.money ~= 0 then save("mail", amount + sent.money, time(), { note = "Postage" }) end
-        return refresh()
+        return ledger.changed()
     end
     local reasons = takeExpected(amount)
     if reasons then
         for _, reason in ipairs(reasons) do
             save(reason.category, #reasons == 1 and amount or reason.amount, time(), reason)
         end
-        return refresh()
+        return ledger.changed()
     end
     local category = classify(amount)
     if category then
         save(category, amount, time())
-        return refresh()
+        return ledger.changed()
     end
     undecided[#undecided + 1] = { amount = amount, at = time(), clock = GetTime() }
     C_Timer.After(CUE_WINDOW + 0.1, decide)
@@ -335,8 +332,6 @@ end
 
 -- Reports -------------------------------------------------------------------
 
-local PERIODS = { { 1, "Today" }, { 7, "7 days" }, { 30, "30 days" }, { nil, "All" } }
-
 -- Returns the last `days` calendar days as a set, or nil for all.
 local function daySet(days)
     if not days then return end
@@ -394,7 +389,6 @@ function ledger.report(days, everyone)
     return report
 end
 
-local GREEN, RED, GREY = "|cff33ff66", "|cffff5555", "|cff9d9d9d"
 local COINS = { { 10000, "Gold" }, { 100, "Silver" }, { 1, "Copper" } }
 
 ---Formats copper with the game's coin icons, leaving out zero parts.
@@ -410,150 +404,19 @@ function ledger.money(copper)
     return table.concat(parts, " ")
 end
 
-local function signed(copper, neutral)
+---Formats a gain in green and a loss in red. neutral leaves out the color.
+function ledger.signed(copper, neutral)
     local sign = copper > 0 and "+" or copper < 0 and "-" or ""
-    local color = (neutral or copper == 0) and GREY or copper > 0 and GREEN or RED
+    local color = (neutral or copper == 0) and ns.UI.DIM or copper > 0 and ns.UI.GREEN or ns.UI.RED
     return color .. sign .. ledger.money(copper) .. "|r"
 end
-
--- Window --------------------------------------------------------------------
-
-local MAX_SHOWN = 200 -- recent changes in the list
-local ROW = 17
-local window, net, footer, header, scroll, content, whoButton
-local periodButtons, categoryRows, entryRows = {}, {}, {}
-local period, everyone = PERIODS[1], false
-
--- columns: { left edge, width, justification }
-local function makeRow(parent, columns)
-    local row = CreateFrame("Frame", nil, parent)
-    row:SetSize(516, ROW)
-    row.cells = {}
-    for i, column in ipairs(columns) do
-        local cell = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-        cell:SetPoint("LEFT", column[1], 0)
-        cell:SetWidth(column[2])
-        cell:SetJustifyH(column[3])
-        cell:SetWordWrap(false)
-        row.cells[i] = cell
-    end
-    return row
-end
-
-local function fill(row, ...)
-    for i, cell in ipairs(row.cells) do cell:SetText((select(i, ...))) end
-    row:Show()
-end
-
-local SUMMARY = { { 0, 140, "LEFT" }, { 140, 120, "RIGHT" }, { 266, 120, "RIGHT" }, { 392, 124, "RIGHT" } }
-local ENTRY = { { 0, 82, "LEFT" }, { 86, 90, "LEFT" }, { 180, 200, "LEFT" }, { 384, 128, "RIGHT" } }
-
-local function draw()
-    local report = ledger.report(period[1], everyone)
-    for _, button in ipairs(periodButtons) do button:SetEnabled(button.period ~= period) end
-    whoButton:SetText(everyone and "All characters" or "This character")
-    net:SetText(signed(report.net))
-
-    local used = 0
-    for _, category in ipairs(CATEGORIES) do
-        local totals = report.totals[category[1]]
-        if totals then
-            used = used + 1
-            local row = categoryRows[used] or makeRow(window, SUMMARY)
-            categoryRows[used] = row
-            row:SetPoint("TOPLEFT", 14, -98 - used * ROW)
-            local neutral = category[1] == "transfer"
-            fill(row, category[2], totals[1] > 0 and ledger.money(totals[1]) or "",
-                totals[2] > 0 and ledger.money(totals[2]) or "", signed(totals[1] - totals[2], neutral))
-        end
-    end
-    for i = used + 1, #categoryRows do categoryRows[i]:Hide() end
-    header:SetShown(used > 0)
-
-    scroll:SetPoint("TOPLEFT", 14, -98 - (used + 1) * ROW - 10)
-    local shown = math.min(#report.entries, MAX_SHOWN)
-    for i = 1, shown do
-        local row = entryRows[i] or makeRow(content, ENTRY)
-        entryRows[i] = row
-        row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW)
-        local item = report.entries[i]
-        local at, category, amount, note = item.entry[1], item.entry[2], item.entry[3], item.entry[4]
-        if item.entry[5] then
-            note = (item.entry[6] and item.entry[6] .. " x " or "") .. ledger.itemName(item.entry[5])
-        end
-        if everyone then note = (item.name or "?") .. (note and ": " .. note or "") end
-        fill(row, GREY .. date("%m-%d %H:%M", at) .. "|r", NAMES[category] or category, note or "",
-            signed(amount, category == "transfer"))
-    end
-    for i = shown + 1, #entryRows do entryRows[i]:Hide() end
-    content:SetHeight(math.max(1, shown * ROW))
-    footer:SetText(#report.entries == 0 and "Nothing recorded in this period yet."
-        or period == PERIODS[4] and report.untracked ~= 0
-        and "Changed while the ledger was off, not counted: " .. signed(report.untracked, true)
-        or "Transfers between your characters are not counted in the total.")
-end
-
-function refresh()
-    if window and window:IsShown() then draw() end
-end
-
-local function button(width, label, action)
-    local b = CreateFrame("Button", nil, window, "UIPanelButtonTemplate")
-    b:SetSize(width, 22)
-    b:SetText(label)
-    b:SetScript("OnClick", function()
-        action()
-        scroll:SetVerticalScroll(0)
-        draw()
-    end)
-    return b
-end
-
-local function createWindow()
-    local finishDrag
-    window, finishDrag = ns.createTextWindow("RosettaLedgerFrame", "ledgerPosition", "Rosetta Ledger")
-    window:SetSize(560, 480)
-    for i, choice in ipairs(PERIODS) do
-        local b = button(64, choice[2], function() period = choice end)
-        b.period = choice
-        b:SetPoint("TOPLEFT", 12 + (i - 1) * 68, -34)
-        periodButtons[i] = b
-    end
-    whoButton = button(120, "", function() everyone = not everyone end)
-    whoButton:SetPoint("TOPRIGHT", -14, -34)
-    net = window:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
-    net:SetPoint("TOP", 0, -66)
-    header = makeRow(window, SUMMARY)
-    header:SetPoint("TOPLEFT", 14, -98)
-    fill(header, GREY .. "Category|r", GREY .. "In|r", GREY .. "Out|r", GREY .. "Net|r")
-    scroll = CreateFrame("ScrollFrame", "RosettaLedgerScrollFrame", window, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("BOTTOMRIGHT", -30, 32)
-    content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(516, 1)
-    scroll:SetScrollChild(content)
-    footer = window:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    footer:SetPoint("BOTTOMLEFT", 14, 12)
-    window:SetScript("OnHide", finishDrag)
-end
-
-local function ledgerCommand()
-    if not active then
-        print("|cff33ff99Rosetta|r Turn on \"Ledger\" in /rs features first.")
-        return
-    end
-    if not window then createWindow() end
-    if window:IsShown() then return window:Hide() end
-    window:Show()
-    draw()
-end
-
-ns.addCommand("ledger", "", "shows where gold comes from and goes.", ledgerCommand)
 
 ns.Features.register({
     key = "ledger",
     name = "Ledger",
     description = "Records where this character's gold comes from and goes, what you pay and get for each item, and what "
-        .. "you craft. /rs ledger opens it.",
+        .. "you craft.",
+    tab = ledger.tab,
     enable = function()
         book = ns.record.ledger or { untracked = 0, days = {}, entries = {} }
         ns.record.ledger = book
@@ -569,6 +432,5 @@ ns.Features.register({
         active = false
         frame:UnregisterAllEvents()
         decide(true)
-        if window then window:Hide() end
     end,
 })

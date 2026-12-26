@@ -16,10 +16,10 @@ SLASH_ROSETTA1, SLASH_ROSETTA2 = "/rs", "/rosetta"
 SlashCmdList.ROSETTA = function(msg)
     if issecretvalue and issecretvalue(msg) then return end
     local name, args = (msg or ""):match("^%s*(%S+)%s?(.*)$")
-    if not name then return ns.openSettings() end
+    if not name then return ns.Window.toggle() end
     local command = byName[name:lower()]
     if not command then
-        print(PREFIX .. "There is no /rs " .. name .. ". Type /rs to see the commands.")
+        print(PREFIX .. "There is no /rs " .. name .. ". /rs opens the window, where Overview lists them all.")
         return
     end
     command.run(args)

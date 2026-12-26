@@ -212,7 +212,7 @@ local function itemLabel(item)
     return item.link or "[" .. (item.name or "Item " .. item.id) .. "]"
 end
 
-local function printItems(header, items)
+local function listItems(header, items, add)
     local totals, labels = {}, {}
     for _, item in ipairs(items) do
         local label = itemLabel(item)
@@ -224,25 +224,25 @@ local function printItems(header, items)
         local count = totals[label]
         line[#line + 1] = count == 1 and label or label .. " x" .. count
         if #line == 4 or i == #labels then
-            say(header .. table.concat(line, ", "))
+            add(header .. table.concat(line, ", "))
             line, header = {}, "  "
         end
     end
 end
 
-local function printQuests(groups)
+local function listQuests(groups, add)
     local sorted = {}
     for _, group in pairs(groups) do sorted[#sorted + 1] = group end
     table.sort(sorted, function(a, b) return a.label < b.label end)
     for _, group in ipairs(sorted) do
-        printItems(group.label .. ": " .. (group.advice or "delete "), group.items)
+        listItems(group.label .. ": " .. (group.advice or "delete "), group.items, add)
     end
 end
 
-local function printBank(bank)
+local function listBank(bank, add)
     local items = {}
     for _, entry in ipairs(bank) do items[#items + 1] = entry.item end
-    printItems("Bank: ", items)
+    listItems("Bank: ", items, add)
 end
 
 local function checkCity(recheck)
@@ -280,7 +280,7 @@ local function checkLowSpace()
     local groups = scan(true, false)
     if not next(groups) then return end
     lastNudge = now
-    printQuests(groups)
+    listQuests(groups, say)
 end
 
 -- Bag addons such as Baganator hide Blizzard's BankFrame, so ask the bank API instead.
@@ -400,19 +400,24 @@ local function keepCommand(link)
         items[#items + 1] = U.itemRecord(info and info[2], id, 1)
     end
     if #items == 0 then return say("The keep list is empty.") end
-    printItems("Keep: ", items)
+    listItems("Keep: ", items, say)
+end
+
+---Returns the quest items to delete and the items to bank, as lines of text.
+function BagCheck.report()
+    local lines = {}
+    local function add(line) lines[#lines + 1] = line end
+    local groups, bank = scan(true, true)
+    listQuests(groups, add)
+    listBank(bank, add)
+    if #lines == 0 then add("Nothing to do.") end
+    return lines
 end
 
 function BagCheck.command(args)
     if not ns.record then return say("Character data is still loading.") end
     args = strtrim(args or "")
-    if args == "" then
-        local groups, bank = scan(true, true)
-        if not next(groups) and #bank == 0 then return say("Nothing to do.") end
-        printQuests(groups)
-        printBank(bank)
-        return
-    end
+    if args == "" then return ns.Window.toggle("bag") end
     local command, rest = args:match("^(%S+)%s*(.*)$")
     command = command:lower()
     if command == "keep" then return keepCommand(rest) end
@@ -425,9 +430,31 @@ function BagCheck.onEvent(event)
         checkCity(false)
     elseif event == "BAG_UPDATE_DELAYED" then
         checkLowSpace()
-    elseif event == "BANKFRAME_CLOSED" and deposit then
-        deposit.stopped = "The bank closed."
+        ns.Window.refresh("bag")
+    elseif event == "BANKFRAME_CLOSED" then
+        if deposit then deposit.stopped = "The bank closed." end
+        ns.Window.refresh("bag")
     end
 end
 
 ns.addCommand("bag", "[keep <item link> | deposit]", "lists quest items to delete and items to bank.", BagCheck.command)
+
+ns.Window.addTab({
+    key = "bag", name = "Bag check", icon = "INV_Misc_Bag_08", settings = { "Deposit to the bank", "Quest items to delete" },
+    build = function(page)
+        local UI = ns.UI
+        page.deposit = UI.button(page, "Deposit to bank", startDeposit)
+        page.deposit:SetPoint("TOPRIGHT")
+        local hint = UI.text(page, "small", "dim")
+        UI.across(hint, -40)
+        hint:SetText("Old quest items you can delete, and items you could move to the bank while it is open. "
+            .. "/rs bag keep <item link> keeps an item off this list.")
+        page.list = UI.scrollText(page, "normal")
+        page.list:SetPoint("TOPLEFT", hint, "BOTTOMLEFT", 0, -12)
+        page.list:SetPoint("BOTTOMRIGHT", -UI.BAR, 0)
+    end,
+    refresh = function(page)
+        page.deposit:SetEnabled(bankOpen())
+        page.list.setText(table.concat(BagCheck.report(), "\n"))
+    end,
+})
