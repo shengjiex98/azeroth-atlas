@@ -38,9 +38,82 @@ local function rememberLink(link)
     return remember(linkID(link), link and link:match("%[(.-)%]"))
 end
 
----Returns the item's ID when its name has been seen, or the name.
+---Returns the item's ID when it is known, or the name.
 function ledger.resolve(item)
-    return type(item) == "string" and RosettaDB.ledgerItems[item] or item
+    if type(item) ~= "string" then return item end
+    -- The client finds items by name only after it has loaded them.
+    return RosettaDB.ledgerItems[item] or remember(positive(U.get(C_Item and C_Item.GetItemInfoInstant, item)), item)
+        or item
+end
+
+local requested = {} -- [item ID] = "waiting" or "done"; one request per session, also for items that do not load
+local unknown = {}   -- names without an ID, when identify last ran
+local redrawing = false
+
+local function redraw()
+    if redrawing then return end
+    redrawing = true
+    -- Items load one by one.
+    C_Timer.After(0.2, function()
+        redrawing = false
+        ledger.changed()
+    end)
+end
+
+local function request(id)
+    if requested[id] or not (C_Item and C_Item.RequestLoadItemDataByID)
+        or U.get(C_Item.IsItemDataCachedByID, id) ~= false then
+        return
+    end
+    requested[id] = "waiting"
+    pcall(C_Item.RequestLoadItemDataByID, id)
+end
+
+local function match(id)
+    local name = U.get(C_Item and C_Item.GetItemNameByID, id)
+    if not name or not unknown[name] then return end
+    unknown[name] = nil
+    remember(id, name)
+    redraw()
+end
+
+local function itemLoaded(id)
+    id = U.get(function() return id end)
+    if not id or requested[id] ~= "waiting" then return end
+    requested[id] = "done"
+    match(id)
+    redraw()
+end
+ledger.events.ITEM_DATA_LOAD_RESULT, ledger.events.GET_ITEM_INFO_RECEIVED = itemLoaded, itemLoaded
+
+-- Looks for the names without an ID among these items.
+local function identify(ids)
+    for _, id in ipairs(ids) do
+        request(id)
+        match(id)
+    end
+end
+
+-- Returns whether the ledger has names without an ID, and collects them.
+local function hasUnknown()
+    unknown = {}
+    ledger.eachDay("items", nil, true, function(_, _, items)
+        for key in pairs(items) do
+            if type(ledger.resolve(key)) == "string" then unknown[key] = true end
+        end
+    end)
+    return next(unknown) ~= nil
+end
+
+---Returns the item's icon as text to put before its name.
+function ledger.itemIcon(item)
+    item = ledger.resolve(item)
+    local icon
+    if type(item) == "number" then
+        request(item)
+        icon = U.get(C_Item and C_Item.GetItemIconByID, item)
+    end
+    return ("|T%s:14:14:0:0:64:64:5:59:5:59|t "):format(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
 end
 
 function ledger.itemName(item)
@@ -281,8 +354,50 @@ end
 
 local function listed(itemKey)
     resultKey = itemKey
+    if itemKey and hasUnknown() then identify({ itemKey.itemID }) end
 end
 ledger.events.ITEM_SEARCH_RESULTS_UPDATED, ledger.events.ITEM_SEARCH_RESULTS_ADDED = listed, listed
+
+function ledger.events.COMMODITY_SEARCH_RESULTS_UPDATED(itemID)
+    if hasUnknown() then identify({ itemID }) end
+end
+
+function ledger.events.OWNED_AUCTIONS_UPDATED()
+    local ok, auctions = pcall(C_AuctionHouse.GetOwnedAuctions)
+    if not ok or type(auctions) ~= "table" or not hasUnknown() then return end
+    local ids = {}
+    for _, auction in ipairs(auctions) do ids[#ids + 1] = auction.itemKey and auction.itemKey.itemID end
+    identify(ids)
+end
+
+local readProfessions = {} -- [profession ID] = true once its recipes were searched for unknown names
+
+-- A profession's recipes name everything it makes and uses.
+function ledger.events.TRADE_SKILL_LIST_UPDATE()
+    local TS = C_TradeSkillUI
+    local found, profession = pcall(TS.GetBaseProfessionInfo)
+    local key = found and type(profession) == "table" and profession.professionID
+    if not key or readProfessions[key] or not hasUnknown() then return end
+    local ok, recipes = pcall(TS.GetAllRecipeIDs)
+    if not ok or type(recipes) ~= "table" or #recipes == 0 then return end
+    readProfessions[key] = true
+    local ids, seen = {}, {}
+    local function add(id)
+        if not positive(id) or seen[id] then return end
+        seen[id] = true
+        ids[#ids + 1] = id
+    end
+    for _, recipeID in ipairs(recipes) do
+        local read, schematic = pcall(TS.GetRecipeSchematic, recipeID, false)
+        if read and type(schematic) == "table" then
+            add(schematic.outputItemID)
+            for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
+                for _, reagent in ipairs(slot.reagents or {}) do add(reagent.itemID) end
+            end
+        end
+    end
+    identify(ids)
+end
 
 ---Prepares the saved tables, also for a ledger from before items were recorded.
 function ledger.openItems(saved)
@@ -315,52 +430,108 @@ end
 
 -- Reports -------------------------------------------------------------------
 
+-- Sale mail pays the price minus the cut, plus the deposit. Returns the price, the cut and the returned deposit.
+local function splitSale(totals)
+    local price, cut = totals[4] or totals[2], totals[5] or 0
+    return price, cut, totals[2] - price + cut
+end
+
+---Finds returned deposits whose payment was not recorded, such as those of auctions posted before the ledger was on.
+---They are income in the ledger but no profit. Returns [date][item] = money for one character.
+local function unpaidDeposits(saved)
+    local dates, paid, unpaid = {}, {}, {}
+    for date in pairs(saved.items) do dates[#dates + 1] = date end
+    table.sort(dates)
+    for _, date in ipairs(dates) do
+        for key, actions in pairs(saved.items[date]) do
+            local item = ledger.resolve(key)
+            local balance = (paid[item] or 0) - (actions.deposit and actions.deposit[2] or 0)
+            if actions.sold then
+                local _, _, returned = splitSale(actions.sold)
+                balance = balance - returned
+            end
+            if balance < 0 then
+                unpaid[date] = unpaid[date] or {}
+                unpaid[date][item] = (unpaid[date][item] or 0) - balance
+                balance = 0
+            end
+            paid[item] = balance
+        end
+    end
+    return unpaid
+end
+
+-- Calls fn(character's ledger, date, item, actions, unpaid deposits) for each item and day.
+local function eachItem(days, everyone, fn)
+    local unpaid = {}
+    ledger.eachDay("items", days, everyone, function(saved, date, items)
+        unpaid[saved] = unpaid[saved] or unpaidDeposits(saved)
+        for key, actions in pairs(items) do
+            local item = ledger.resolve(key)
+            fn(saved, date, item, actions, unpaid[saved][date] and unpaid[saved][date][item] or 0)
+        end
+    end)
+end
+
+local ORDER = {}
+for i, action in ipairs({ "bought", "vendorBought", "sold", "cut", "returned", "unpaid", "deposit", "bid", "vendorSold",
+    "buyback" }) do
+    ORDER[action] = i
+end
+
 ---Returns what happened to one item over the last `days` calendar days, newest first: a list of { date, action,
----count, money, unknown, name = character }.
+---count, money, unknown, name = character }. A sale is split into its price ("sold"), "cut" and "returned" deposit,
+---or "unpaid" for a deposit with no recorded payment.
 function ledger.itemHistory(item, days, everyone)
     local list = {}
-    ledger.eachDay("items", days, everyone, function(saved, date, items)
-        for key, actions in pairs(items) do
-            if ledger.resolve(key) == item then
-                for action, totals in pairs(actions) do
-                    list[#list + 1] = { date, action, totals[1], totals[2], totals[3], name = saved.name }
-                end
+    eachItem(days, everyone, function(saved, date, found, actions, unpaid)
+        if found ~= item then return end
+        local function add(action, count, money, unknown)
+            list[#list + 1] = { date, action, count, money, unknown, name = saved.name }
+        end
+        for action, totals in pairs(actions) do
+            if action == "sold" then
+                local price, cut, returned = splitSale(totals)
+                add("sold", totals[1], price, totals[3])
+                if cut ~= 0 then add("cut", 0, -cut, 0) end
+                if returned ~= unpaid then add("returned", 0, returned - unpaid, 0) end
+                if unpaid ~= 0 then add("unpaid", 0, unpaid, 0) end
+            else
+                add(action, totals[1], totals[2], totals[3])
             end
         end
     end)
     table.sort(list, function(a, b)
         if a[1] ~= b[1] then return a[1] > b[1] end
-        if a[2] ~= b[2] then return a[2] < b[2] end
-        return tostring(a.name) < tostring(b.name)
+        if a.name ~= b.name then return tostring(a.name) < tostring(b.name) end
+        return ORDER[a[2]] < ORDER[b[2]]
     end)
     return list
 end
 
 ---Adds up each item over the last `days` calendar days. Returns a list of { item, name, bought = { count, money,
----unknown }, sold = the same, fees, net }. Money spent is negative. fees are deposits and open bids.
+---unknown }, sold = the same with the sale price, net, unpaid }. Money spent is negative. net is all money of the
+---item, with cuts, deposits and open bids; unpaid is the part from deposits with no recorded payment.
 function ledger.itemReport(days, everyone)
     local byItem, list = {}, {}
-    ledger.eachDay("items", days, everyone, function(_, _, items)
-        for item, actions in pairs(items) do
-            item = ledger.resolve(item)
-            local row = byItem[item]
-            if not row then
-                row = { item = item, name = ledger.itemName(item), bought = { 0, 0, 0 }, sold = { 0, 0, 0 }, fees = 0, net = 0 }
-                byItem[item] = row
-                list[#list + 1] = row
+    eachItem(days, everyone, function(_, _, item, actions, unpaid)
+        local row = byItem[item]
+        if not row then
+            row = { item = item, name = ledger.itemName(item), bought = { 0, 0, 0 }, sold = { 0, 0, 0 }, net = 0, unpaid = 0 }
+            byItem[item] = row
+            list[#list + 1] = row
+        end
+        row.unpaid = row.unpaid + unpaid
+        for action, totals in pairs(actions) do
+            local side = (action == "bought" or action == "vendorBought") and row.bought
+                or (action == "sold" or action == "vendorSold" or action == "buyback") and row.sold
+            if side then
+                -- Buying an item back undoes its sale.
+                side[1] = side[1] + (action == "buyback" and -totals[1] or totals[1])
+                side[2] = side[2] + (action == "sold" and splitSale(totals) or totals[2])
+                side[3] = side[3] + totals[3]
             end
-            for action, totals in pairs(actions) do
-                local side = (action == "bought" or action == "vendorBought") and row.bought
-                    or (action == "sold" or action == "vendorSold" or action == "buyback") and row.sold
-                if side then
-                    -- Buying an item back undoes its sale.
-                    side[1] = side[1] + (action == "buyback" and -totals[1] or totals[1])
-                    side[2], side[3] = side[2] + totals[2], side[3] + totals[3]
-                else
-                    row.fees = row.fees + totals[2]
-                end
-                row.net = row.net + totals[2]
-            end
+            row.net = row.net + totals[2]
         end
     end)
     table.sort(list, function(a, b) return a.name < b.name end)

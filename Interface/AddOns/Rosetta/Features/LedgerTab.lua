@@ -8,9 +8,11 @@ ns.ledger = ledger
 local PERIODS = { { 1, "Today" }, { 7, "7 days" }, { 30, "30 days" }, { nil, "All" } }
 local ACTIONS = {
     bought = "Bought, auction house", vendorBought = "Bought, vendor", sold = "Sold, auction house",
-    vendorSold = "Sold, vendor", buyback = "Bought back", deposit = "Auction deposit", bid = "Bid",
+    vendorSold = "Sold, vendor", buyback = "Bought back", deposit = "Deposit paid", bid = "Bid",
+    cut = "Auction house cut", returned = "Deposit returned", unpaid = "Deposit returned, payment not recorded",
 }
 local MAX_RECENT = 500
+local WIDE = 780 -- width of the item list from which it also has the totals, which an item's history shows too
 
 local period, everyone = PERIODS[2], false
 local view = "items"               -- "items", "categories" or "recent"
@@ -36,9 +38,9 @@ local function moneyText(copper)
     return copper and copper ~= 0 and ledger.money(math.floor(copper + 0.5)) or ""
 end
 
--- The item list has little room, so it leaves out the copper from 100 gold on.
+-- The item list has little room, so it leaves out the copper from 10 gold on.
 local function short(copper)
-    if not copper or math.abs(copper) < 1000000 then return copper end
+    if not copper or math.abs(copper) < 100000 then return copper end
     return (copper < 0 and -1 or 1) * math.floor(math.abs(copper) / 100 + 0.5) * 100
 end
 
@@ -53,11 +55,11 @@ local SORTS = {
     net = function(row) return row.net end,
 }
 
-local function itemLines(query)
+local function itemLines(report, query)
     local lines, value = {}, SORTS[sortKey]
-    for _, row in ipairs(ledger.itemReport(period[1], everyone)) do
+    for _, row in ipairs(report) do
         if U.matches(row.name:lower(), query) then
-            lines[#lines + 1] = { row.name, countText(row.bought), moneyText(short(row.bought[2])),
+            lines[#lines + 1] = { ledger.itemIcon(row.item) .. row.name, countText(row.bought), moneyText(short(row.bought[2])),
                 moneyText(short(average(row.bought))), countText(row.sold), moneyText(short(row.sold[2])),
                 moneyText(short(average(row.sold))), ledger.signed(short(row.net)),
                 item = row.item, name = row.name, by = value(row) }
@@ -98,12 +100,15 @@ local function recentLines(report, query)
     for _, category in ipairs(ledger.categories) do labels[category[1]] = category[2] end
     for _, row in ipairs(report.entries) do
         local at, category, amount, note, item, count = unpack(row.entry, 1, 6)
-        if item then note = (count and count > 0 and count .. " x " or "") .. ledger.itemName(item) end
+        local icon, name = "", item and ledger.itemName(item)
+        if item then
+            icon, note = ledger.itemIcon(item), (count and count > 0 and count .. " x " or "") .. name
+        end
         note = note or ""
         local label = labels[category] or category
         if #lines < MAX_RECENT and U.matches((label .. "\n" .. note):lower(), query) then
-            lines[#lines + 1] = { date("%m-%d %H:%M", at), label, note, everyone and row.name or "",
-                ledger.signed(amount, category == "transfer"), item = item }
+            lines[#lines + 1] = { date("%m-%d %H:%M", at), label, icon .. note, everyone and row.name or "",
+                ledger.signed(amount, category == "transfer"), item = item, name = name }
         end
     end
     return lines
@@ -118,19 +123,30 @@ local function sideText(verb, side)
         each and ", " .. moneyText(each) .. " each" or "")
 end
 
-local function historyTotals()
-    for _, row in ipairs(ledger.itemReport(period[1], everyone)) do
+local function unpaidText(money)
+    return (" %s of returned deposits whose payment was not recorded"):format(moneyText(money))
+end
+
+local function historyTotals(items)
+    for _, row in ipairs(items) do
         if row.item == opened then
             return sideText("Bought", row.bought) .. sideText("Sold", row.sold) .. "Net " .. ledger.signed(row.net)
+                .. (row.unpaid > 0 and ", including" .. unpaidText(row.unpaid) or "")
         end
     end
     return "Nothing recorded in this period yet."
 end
 
-local function footerText(report)
-    if opened and view == "items" then return historyTotals() end
+-- items is the item report, only in the Items view.
+local function footerText(report, items)
+    if opened and view == "items" then return historyTotals(items) end
     if #report.entries == 0 and not next(report.totals) then return "Nothing recorded in this period yet." end
-    if view == "items" then return "Click an item for its history. Money without a known item is only in Categories." end
+    if view == "items" then
+        local unpaid = 0
+        for _, row in ipairs(items) do unpaid = unpaid + row.unpaid end
+        if unpaid > 0 then return "Click an item for its history. The total includes" .. unpaidText(unpaid) .. "." end
+        return "Click an item for its history. Money without a known item is only in Categories."
+    end
     if view == "categories" and period == PERIODS[4] and report.untracked ~= 0 then
         return "Changed while the ledger was off, not counted: " .. ledger.signed(report.untracked, true)
     end
@@ -139,20 +155,22 @@ end
 
 -- keep leaves the lists where they are scrolled, for changes that arrive while the player reads.
 local function draw(keep)
+    opened = opened and ledger.resolve(opened) -- its ID can become known while its history is open
     local report = ledger.report(period[1], everyone)
     local query = filter:GetText():lower()
     local shown = view == "items" and opened and "history" or view
+    local items = view == "items" and ledger.itemReport(period[1], everyone)
     net:SetText(ledger.signed(report.net))
-    footer:SetText(footerText(report))
+    footer:SetText(footerText(report, items))
     whoButton.setLabel(everyone and "All characters" or "This character")
     for _, button in ipairs(periodButtons) do button.choose(button.period == period) end
     for key, button in pairs(viewButtons) do button.choose(key == view) end
     for key, list in pairs(tables) do list:SetShown(key == shown) end
     filter:SetShown(shown == "items" or shown == "recent")
     back:SetShown(shown == "history")
-    itemTitle:SetText(shown == "history" and ledger.itemName(opened) or "")
+    itemTitle:SetText(shown == "history" and ledger.itemIcon(opened) .. ledger.itemName(opened) or "")
 
-    local lines = shown == "items" and itemLines(query) or shown == "history" and historyLines()
+    local lines = shown == "items" and itemLines(items, query) or shown == "history" and historyLines()
         or shown == "categories" and categoryLines(report) or recentLines(report, query)
     tables.items.sorted(sortKey)
     tables[shown].set(lines, keep)
@@ -165,8 +183,12 @@ local function choose(change)
     end
 end
 
-local function itemLink(line)
-    return type(line.item) == "number" and "item:" .. line.item or nil
+local function tooltip(line)
+    if not line.item then return end
+    local item = ledger.resolve(line.item)
+    if type(item) == "number" then return "item:" .. item, line.name end
+    return nil, line.name, "Rosetta does not know which item this is yet: auction mail only has its name. Open a "
+        .. "profession that makes or uses it, or look at it in the auction house."
 end
 
 local function build(page)
@@ -197,11 +219,11 @@ local function build(page)
     itemTitle:SetPoint("RIGHT", back, "LEFT", -10, 0)
 
     tables.items = UI.list(page, {
-        { "Item", nil, "LEFT", "name" }, { "Bought", 54, "RIGHT", "bought" }, { "Paid", 92, "RIGHT", "paid" },
-        { "Each", 80, "RIGHT", "paidEach" }, { "Sold", 50, "RIGHT", "sold" }, { "Got", 92, "RIGHT", "got" },
-        { "Each", 80, "RIGHT", "gotEach" }, { "Net", 100, "RIGHT", "net" },
+        { "Item", nil, "LEFT", "name" }, { "Bought", 48, "RIGHT", "bought" }, { "Paid", 86, "RIGHT", "paid", WIDE },
+        { "Each", 86, "RIGHT", "paidEach" }, { "Sold", 44, "RIGHT", "sold" }, { "Sold for", 86, "RIGHT", "got", WIDE },
+        { "Each", 86, "RIGHT", "gotEach" }, { "Net", 92, "RIGHT", "net" },
     }, {
-        link = itemLink,
+        tooltip = tooltip,
         onClick = function(line)
             opened = line.item
             draw()
@@ -216,7 +238,7 @@ local function build(page)
     tables.categories = UI.list(page, { { "Category" }, { "In", 120, "RIGHT" }, { "Out", 120, "RIGHT" },
         { "Net", 130, "RIGHT" } })
     tables.recent = UI.list(page, { { "Time", 90 }, { "Category", 110 }, { "What" }, { "Character", 140 },
-        { "Amount", 110, "RIGHT" } }, { link = itemLink })
+        { "Amount", 110, "RIGHT" } }, { tooltip = tooltip })
     for _, list in pairs(tables) do
         list:SetPoint("TOPLEFT", 0, -64)
         list:SetPoint("BOTTOMRIGHT", -UI.BAR, 20)
@@ -237,7 +259,7 @@ ledger.tab = {
             add(row.name, detail, function()
                 view, opened, period, everyone = "items", row.item, PERIODS[4], true
                 ns.Window.open("ledger")
-            end)
+            end, nil, ledger.itemIcon(row.item))
         end
     end,
 }

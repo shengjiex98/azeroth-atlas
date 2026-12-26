@@ -264,14 +264,17 @@ end
 local ROW = 20
 
 ---Makes a table that only has frames for the rows in view, so its length costs nothing.
----columns: list of { title, width, align, sort }. One column has no width and takes the rest.
----options: onClick(line), onSort(key) for clicks on titles of columns with sort, link(line) for an item tooltip.
+---columns: list of { title, width, align, sort, narrowest }. One column has no width and takes the rest. A column with
+---narrowest hides while the table is narrower than that.
+---options: onClick(line), onSort(key) for clicks on titles of columns with sort, and tooltip(line), which returns an
+---item link or nil, then a title and a note to show without one.
 ---A line is a list of cell texts plus whatever the callbacks need.
 function UI.list(parent, columns, options)
     options = options or {}
     local list = CreateFrame("Frame", nil, parent)
     local rows, lines, first, drawing = {}, {}, 0, false
     local bar, draw
+    local hovered -- row under the mouse
 
     local function cells(row, make)
         row.cells = {}
@@ -284,14 +287,21 @@ function UI.list(parent, columns, options)
     end
     local function place(row, width)
         local fixed, x = 0, 0
-        for _, column in ipairs(columns) do fixed = fixed + (column[2] or 0) end
         for i, column in ipairs(columns) do
-            local space = column[2] or math.max(20, width - fixed)
+            local shown = width >= (column[5] or 0)
+            row.cells[i]:SetShown(shown)
+            if row.cells[i].sorter then row.cells[i].sorter:SetShown(shown) end
+            if shown then fixed = fixed + (column[2] or 0) end
+        end
+        for i, column in ipairs(columns) do
             local cell = row.cells[i]
-            cell:ClearAllPoints()
-            cell:SetPoint("LEFT", row, "LEFT", x + 4, 0)
-            cell:SetWidth(space - 8)
-            x = x + space
+            if cell:IsShown() then
+                local space = column[2] or math.max(20, width - fixed)
+                cell:ClearAllPoints()
+                cell:SetPoint("LEFT", row, "LEFT", x + 4, 0)
+                cell:SetWidth(space - 8)
+                x = x + space
+            end
         end
     end
 
@@ -307,6 +317,7 @@ function UI.list(parent, columns, options)
             local button = CreateFrame("Button", nil, header)
             button:SetAllPoints(title)
             button:SetScript("OnClick", function() options.onSort(column[4]) end)
+            title.sorter = button
         end
         return title
     end)
@@ -315,6 +326,18 @@ function UI.list(parent, columns, options)
         for i, column in ipairs(columns) do
             header.cells[i]:SetTextColor(unpack(COLORS[column[4] == key and "accent" or "dim"]))
         end
+    end
+
+    local function showTooltip(row)
+        local link, title, note = options.tooltip(row.line)
+        if not (link or title) then return GameTooltip:Hide() end
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+        -- The tooltip stays empty while the client does not have the item's data.
+        if not (link and pcall(GameTooltip.SetHyperlink, GameTooltip, link) and GameTooltip:NumLines() > 0) then
+            GameTooltip:SetText(title or "")
+            if note then GameTooltip:AddLine(note, COLORS.dim[1], COLORS.dim[2], COLORS.dim[3], true) end
+        end
+        GameTooltip:Show()
     end
 
     local function makeRow(index)
@@ -326,17 +349,17 @@ function UI.list(parent, columns, options)
         if options.onClick then
             UI.fill(row, "hover", "HIGHLIGHT")
             row:SetScript("OnClick", function(self) options.onClick(self.line) end)
-        else
-            row:EnableMouse(false)
         end
-        if options.link then
+        row:EnableMouse(options.onClick ~= nil or options.tooltip ~= nil)
+        if options.tooltip then
             row:SetScript("OnEnter", function(self)
-                local link = options.link(self.line)
-                if not link then return end
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                if pcall(GameTooltip.SetHyperlink, GameTooltip, link) then GameTooltip:Show() end
+                hovered = self
+                showTooltip(self)
             end)
-            row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            row:SetScript("OnLeave", function()
+                hovered = nil
+                GameTooltip:Hide()
+            end)
         end
         return row
     end
@@ -366,6 +389,8 @@ function UI.list(parent, columns, options)
             end
         end
         drawing = false
+        -- Another line can be under the mouse now, or more is known about the same one.
+        if hovered and hovered:IsVisible() then showTooltip(hovered) end
     end
 
     bar = scrollBar(list, function(value)
@@ -390,11 +415,87 @@ function UI.list(parent, columns, options)
     return list
 end
 
+-- Scale ---------------------------------------------------------------------
+
+-- The game's small font is hard to read in a large window, so 100% is somewhat larger than the game's own size.
+local NORMAL = 1.15
+local windows = {}
+
+---Returns the scale settings for this screen. Computers share the saved file but not the screen.
+local function scaleSettings()
+    RosettaDB.scales = RosettaDB.scales or {}
+    local size = ns.U.pack(GetPhysicalScreenSize) or {}
+    local key = ("%dx%d"):format(size[1] or 0, size[2] or 0)
+    RosettaDB.scales[key] = RosettaDB.scales[key] or { percent = 100 }
+    return RosettaDB.scales[key]
+end
+
+---The game's UI scale and its text size setting, which its ordinary fonts ignore.
+function UI.gameScale()
+    local text = tonumber(ns.U.get(C_CVar and C_CVar.GetCVar or GetCVar, "userFontScale")) or 1
+    return UIParent:GetEffectiveScale(), math.max(text, 0.8)
+end
+
+-- The scale of a window inside UIParent. settings.fixed replaces the game's part while Rosetta does not follow it.
+local function wantedScale(percent)
+    local interface, text = UI.gameScale()
+    local fixed = scaleSettings().fixed
+    return NORMAL * percent / 100 * (fixed and fixed / interface or text)
+end
+
+-- The largest scale at which the smallest size of the window still fits the screen.
+local function largestScale(bounds)
+    return math.min(UIParent:GetWidth() / bounds[1], UIParent:GetHeight() / bounds[2])
+end
+
+---Returns the percentage and whether the size follows the game.
+function UI.getScale()
+    local settings = scaleSettings()
+    return settings.percent, settings.fixed == nil
+end
+
+function UI.scaleFits(percent, bounds)
+    return wantedScale(percent) <= largestScale(bounds)
+end
+
+local function rescale()
+    for _, window in ipairs(windows) do window.rescale() end
+    ns.Window.refresh("options")
+end
+
+function UI.setScale(percent)
+    scaleSettings().percent = percent
+    rescale()
+end
+
+---Turns following the game's UI scale and text size on or off, keeping the present size.
+function UI.followGame(on)
+    local settings, interface, text = scaleSettings(), UI.gameScale()
+    if on and settings.fixed then
+        settings.percent = math.floor(settings.percent * settings.fixed / (interface * text) + 0.5)
+        settings.fixed = nil
+    elseif not on then
+        settings.fixed = interface * text
+    end
+    rescale()
+end
+
+local watcher = CreateFrame("Frame")
+-- Unknown event names raise errors on this client.
+for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "CVAR_UPDATE" }) do
+    pcall(watcher.RegisterEvent, watcher, event)
+end
+watcher:SetScript("OnEvent", function(_, event, name)
+    if #windows == 0 or event == "CVAR_UPDATE" and (type(name) ~= "string" or name:lower() ~= "userfontscale") then return end
+    -- UIParent can still have its old size during the event.
+    C_Timer.After(0, rescale)
+end)
+
 -- Windows -------------------------------------------------------------------
 
----Makes a movable window that remembers its place. options: name, title, width, height, position (key in RosettaDB),
----x (distance from the middle of the screen until the player moves it), escape (closes with Esc), and for a resizable window size (key in RosettaDB) and bounds = { min width, min height,
----max width, max height }.
+---Makes a movable and resizable window that remembers its place and size. options: name, title, width, height,
+---bounds = { min width, min height, max width, max height }, position and size (keys in RosettaDB), x (distance from
+---the middle of the screen until the player moves it) and escape (closes with Esc).
 function UI.window(options)
     local frame = CreateFrame("Frame", options.name, UIParent)
     local bounds = options.bounds
@@ -402,16 +503,21 @@ function UI.window(options)
         return finite(width) and finite(height) and width >= bounds[1] and height >= bounds[2]
             and width <= bounds[3] and height <= bounds[4]
     end
-    local size = bounds and RosettaDB[options.size]
-    if type(size) ~= "table" or not fits(size.w, size.h) then size = { w = options.width, h = options.height } end
-    -- The size can come from a computer with a larger screen or a smaller UI scale.
-    frame:SetSize(math.min(size.w, UIParent:GetWidth()), math.min(size.h, UIParent:GetHeight()))
-    local position = RosettaDB[options.position]
-    if type(position) == "table" and finite(position.x) and finite(position.y) then
-        frame:SetPoint("CENTER", UIParent, "CENTER", position.x, position.y)
-    else
-        frame:SetPoint("CENTER", options.x or 0, 0)
+    -- The place is saved in UIParent's units, but offsets and sizes of the window are in its own.
+    function frame.rescale()
+        local scale = math.min(wantedScale(scaleSettings().percent), largestScale(bounds))
+        local size, position = RosettaDB[options.size], RosettaDB[options.position]
+        if type(size) ~= "table" or not fits(size.w, size.h) then size = { w = options.width, h = options.height } end
+        if type(position) ~= "table" or not finite(position.x) or not finite(position.y) then
+            position = { x = options.x or 0, y = 0 }
+        end
+        frame:SetScale(scale)
+        frame:SetSize(math.min(size.w, UIParent:GetWidth() / scale), math.min(size.h, UIParent:GetHeight() / scale))
+        frame:ClearAllPoints()
+        frame:SetPoint("CENTER", UIParent, "CENTER", position.x / scale, position.y / scale)
     end
+    frame.rescale()
+    windows[#windows + 1] = frame
     -- Below the game's own dialogs, such as the question before deleting a note.
     frame:SetFrameStrata("HIGH")
     frame:SetToplevel(true)
@@ -431,25 +537,27 @@ function UI.window(options)
     frame.title:SetText(options.title)
     frame.close = UI.closeButton(frame, function() frame:Hide() end)
 
-    local moving = false
+    local moving -- "move" or "size" while the player drags
     local function finish()
         if not moving then return end
-        moving = false
+        local sized = moving == "size"
+        moving = nil
         frame:StopMovingOrSizing()
         -- The layout cache restores frames at login, before this window exists.
         local center, origin = ns.U.pack(frame.GetCenter, frame), ns.U.pack(UIParent.GetCenter, UIParent)
         if center and origin and finite(center[1]) and finite(center[2]) and finite(origin[1]) and finite(origin[2]) then
-            RosettaDB[options.position] = { x = center[1] - origin[1], y = center[2] - origin[2] }
+            local scale = frame:GetScale()
+            RosettaDB[options.position] = { x = center[1] * scale - origin[1], y = center[2] * scale - origin[2] }
         end
-        if bounds then RosettaDB[options.size] = { w = frame:GetWidth(), h = frame:GetHeight() } end
+        -- The size can be reduced to fit the screen, which must not replace the size the player chose.
+        if sized then RosettaDB[options.size] = { w = frame:GetWidth(), h = frame:GetHeight() } end
     end
     frame:SetScript("OnDragStart", function()
-        moving = true
+        moving = "move"
         frame:StartMoving()
     end)
     frame:SetScript("OnDragStop", finish)
     frame:SetScript("OnHide", finish)
-    if not bounds then return frame end
 
     frame:SetResizable(true)
     if not pcall(frame.SetResizeBounds, frame, unpack(bounds)) then
@@ -465,7 +573,7 @@ function UI.window(options)
     grip:SetHighlightTexture(texture .. "Highlight")
     grip:SetScript("OnMouseDown", function(_, mouse)
         if mouse ~= "LeftButton" then return end
-        moving = true
+        moving = "size"
         frame:StartSizing("BOTTOMRIGHT")
     end)
     grip:SetScript("OnMouseUp", finish)

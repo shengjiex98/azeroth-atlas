@@ -1,6 +1,6 @@
 # Rosetta
 
-Version 1.15.0
+Version 1.16.0
 
 Exports the logged-in character's data to the account SavedVariables file
 `WTF/Account/<account>/SavedVariables/Rosetta.lua`, under `RosettaDB.characters["<Name>-<Realm>"]`.
@@ -68,7 +68,7 @@ Set `onLogout` only for a section with no refresh event: on a real logout most g
 
 The window has one tab per feature: Overview (journey export, what is recorded, every
 command), Bag check, Journal, Notes, Route, Spikes, one for each running plugin that has
-something to show, and Plugins. `/rs note`, `/rs route`, `/rs ledger` and so on open their
+something to show, Plugins, and Options. `/rs note`, `/rs route`, `/rs ledger` and so on open their
 tab, or close the window when it already shows it. Esc closes the window; the route
 tracker and the Notes pop-out stay on the screen until you close them.
 
@@ -77,6 +77,11 @@ item in the ledger. Enter opens the best match.
 
 The window remembers its place, size and last tab. A tab is built when you first open it
 and does nothing while it is not in view.
+
+Options (`/rs options`) sets the size of every Rosetta window and its text, per screen
+size, because computers can share the saved file. "Match the game's UI scale and text
+size" is on at first; off keeps Rosetta's size when those settings change. Sizes at which
+the window would not fit the screen are grey.
 
 To add a tab, call `ns.Window.addTab(tab)`, or give a plugin a `tab`. `Window.lua`
 documents the fields and `UI.lua` has the widgets. To see the pages without the game, run
@@ -140,7 +145,8 @@ and for this character or all:
 
 - **Items**: how many you bought and sold, the total, the average price each and the net.
   Click a title to sort and an item for its history per day. `?` marks a count the game
-  did not tell. Amounts from 100 gold on leave out the copper here.
+  did not tell. Amounts from 10 gold on leave out the copper here. A narrow window leaves
+  out the two totals, which the history also shows.
 - **Categories**: money in, out and net per category.
 - **Recent**: the latest 500 changes.
 
@@ -149,6 +155,15 @@ It also records what you craft, with each recipe's reagents. No page shows this 
 A change counts as Auction house, Vendor, Repairs, Training, Mail, Quests, Loot, Flights
 or Trade when the open window, a click or a game event gives the reason, and as Other when
 nothing does. Money from auction sale mail counts as Auction house, with the item name.
+
+Sale prices are what the buyer paid. An item's history lists the auction house cut and
+the returned deposit apart. The net is all the money, so it also holds deposits returned
+for auctions you posted while the ledger was off; the page says how much that is.
+
+Auction mail names an item without its ID. Such an item has a question mark icon and no
+item tooltip until Rosetta learns the ID: when you open a profession that makes or uses
+it, look at it in the auction house, or list your own auctions. Older entries then get it
+too.
 
 - This is cash flow: materials show as a loss until what you make from them sells.
 - Mail between your own characters is a Transfer and not part of the total. Each character

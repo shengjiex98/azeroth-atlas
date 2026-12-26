@@ -65,7 +65,9 @@ function ledger.addItem(at, item, action, money, count, gross, cut)
     actions[action] = totals
     totals[1], totals[2] = totals[1] + (count or 0), totals[2] + money
     if not count then totals[3] = totals[3] + 1 end
-    if gross then totals[4], totals[5] = (totals[4] or 0) + gross, (totals[5] or 0) + (cut or 0) end
+    if action == "sold" then
+        totals[4], totals[5] = (totals[4] or 0) + (gross or money), (totals[5] or 0) + (cut or 0)
+    end
 end
 
 -- details, all optional: note, item, action, count, gross, cut, and saved() to run afterwards.

@@ -7,8 +7,8 @@
 --   settings       optional list of settings on the page, only for the search
 --   build(page)    makes the page's frames, the first time the tab is opened
 --   refresh(page)  optional, shows current data; runs when the page opens and on ns.Window.refresh(key)
---   search(add)    optional, calls add(title, detail, run, words) for each thing on the page: run opens it, words is
---                  optional text to find it by besides the title
+--   search(add)    optional, calls add(title, detail, run, words, icon) for each thing on the page: run opens it,
+--                  words is optional text to find it by besides the title, icon is optional text before the title
 -- An optional feature puts the same table in its definition as `tab`; key and name default to the feature's. Its tab
 -- exists only while the feature runs.
 local _, ns = ...
@@ -19,7 +19,7 @@ local SIDEBAR, TOP, MARGIN, ITEM = 156, 44, 16, 26
 local BOUNDS = { 800, 420, 1600, 1100 }
 local MAX_RESULTS = 60
 
-local Window = {}
+local Window = { bounds = BOUNDS }
 ns.Window = Window
 
 local tabs = {}              -- built-in tabs in the order they were added
@@ -127,12 +127,12 @@ end
 function Window.find(query)
     local found, wanted = {}, strtrim(query):lower()
     local function adder(kind)
-        return function(title, detail, action, words)
+        return function(title, detail, action, words, icon)
             local name = title:lower()
             if not U.matches(name .. "\n" .. (words or ""):lower(), wanted) then return end
             local at = name:find(wanted, 1, true)
             local rank = name == wanted and 1 or at == 1 and 2 or at and 3 or 4
-            found[#found + 1] = { title, UI.DIM .. kind .. "|r", UI.DIM .. detail .. "|r",
+            found[#found + 1] = { (icon or "") .. title, UI.DIM .. kind .. "|r", UI.DIM .. detail .. "|r",
                 rank = rank, order = #found, run = action }
         end
     end
@@ -188,7 +188,7 @@ end
 
 local function build()
     frame = UI.window({
-        name = "RosettaFrame", title = "Rosetta", width = 880, height = 560, bounds = BOUNDS,
+        name = "RosettaFrame", title = "Rosetta", width = 1000, height = 600, bounds = BOUNDS,
         position = "windowPosition", size = "windowSize", escape = true,
     })
     local side = CreateFrame("Frame", nil, frame)
