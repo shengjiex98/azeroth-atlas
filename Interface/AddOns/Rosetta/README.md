@@ -1,6 +1,6 @@
 # Rosetta
 
-Version 1.12.0
+Version 1.13.0
 
 Exports the logged-in character's data to the account SavedVariables file
 `WTF/Account/<account>/SavedVariables/Rosetta.lua`, under `RosettaDB.characters["<Name>-<Realm>"]`.
@@ -27,6 +27,7 @@ Exports the logged-in character's data to the account SavedVariables file
 | `maps` | each zone's rectangle on its continent map and its world corners (for the lore atlas) | login |
 | `notes` | account-wide notes shared by all characters | edits and slash appends |
 | `spikes` | the last 20 spike reports, from every computer, and the Spikes button position | each report |
+| `ledger` | money changes by day and category, and the latest 500 changes, while the Ledger feature is on | money changes |
 | `features` | account-wide on/off state and options of each optional feature | each change |
 
 Each snapshot section is rebuilt only when one of its events fires, at most once per second (`DEBOUNCE_SECONDS` in `Core.lua`).
@@ -115,6 +116,26 @@ to 100 items.
 Give the full count the plan needs. CraftProfit subtracts what the current character has
 in bags, bank and mail, and lowers the rest as you buy. Leave out anything the plan crafts
 itself. Paste a new list after crafting, because used-up materials count as missing again.
+
+### Ledger
+
+`/rosetta ledger` shows where gold comes from and goes: a total, one row per category and
+the latest changes, for today, 7 days, 30 days or all time, and for this character or all.
+
+A change counts as Auction house, Vendor, Repairs, Training, Mail, Quests, Loot, Flights
+or Trade when the open window, a click or a game event gives the reason, and as Other when
+nothing does. Money from auction sale mail counts as Auction house, with the item name.
+Refunds of outbid auctions count as Mail.
+
+- This is cash flow: materials show as a loss until what you make from them sells.
+- Mail between your own characters is a Transfer and not part of the total. Each character
+  must have logged in once with the ledger on, so Rosetta knows its full name.
+- Changes made while the ledger was off are not filed under any category. All shows their sum
+  below the list.
+- Totals are kept per day, so trimming the list of latest changes does not alter them.
+- Like all Rosetta data, the ledger is part of one SavedVariables file. If you play on a
+  second computer before the file has synced, one computer's changes are replaced; that
+  character's money difference then shows as changed while the ledger was off.
 
 ## Route
 

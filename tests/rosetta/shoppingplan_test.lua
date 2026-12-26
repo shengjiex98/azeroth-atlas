@@ -75,8 +75,8 @@ RosettaDB = {}
 fakeCraftProfit()
 newSession(true)
 local parse = ns.shoppingPlan.parse
-local parsed = assert(parse("RSL1 Ahri |cffAlchemy\r\n\r\n# herbs\r\n765 56 # Silverleaf\n 3371  149  vendor \n765 4"))
-eq(parsed.name, "Ahri cffAlchemy", "name without escapes")
+local parsed = assert(parse("RSL1 My |cffAlchemy\r\n\r\n# herbs\r\n765 56 # Silverleaf\n 3371  149  vendor \n765 4"))
+eq(parsed.name, "My cffAlchemy", "name without escapes")
 eq(#parsed.items, 2, "repeated items are added up")
 eq(parsed.items[1].count, 60, "sum")
 eq(parsed.items[1].vendor, nil, "auction item")
