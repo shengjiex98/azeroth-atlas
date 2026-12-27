@@ -3,11 +3,9 @@ local _, ns = ...
 
 local MIN_RUN = 10 -- seconds; the player is probably still at the keyboard after a shorter run
 local GAP = 2.5    -- seconds without a new craft before the run counts as over
-local RINGS, RING_EVERY = 3, 1.5
 
-local run     -- { startedAt, stoppedAt, crafts, name, spellID, open } while crafting
+local run     -- { startedAt, stoppedAt, crafts, name, spellID, open, alerted } while crafting
 local waiting -- timer that ends the run unless another craft starts
-local ringer  -- ticker for the remaining rings
 local lastError, lastErrorAt
 local lastAlert
 
@@ -21,18 +19,12 @@ local function cancel(timer)
     if timer then timer:Cancel() end
 end
 
-local function ring()
-    PlaySound(SOUNDKIT and SOUNDKIT.READY_CHECK or 8960, "Master")
-end
-
 local function alert(text)
     print("|cff33ff99Rosetta|r Craft Bell: " .. text)
     lastAlert = date("%H:%M") .. "  " .. text
     ns.Window.refresh("craftBell")
     if FlashClientIcon then FlashClientIcon() end
-    cancel(ringer)
-    ring()
-    ringer = C_Timer.NewTicker(RING_EVERY, ring, RINGS - 1)
+    PlaySound(SOUNDKIT and SOUNDKIT.READY_CHECK or 8960, "Master")
 end
 
 ---Returns the name of the craft being cast, and whether the player is casting one.
@@ -48,7 +40,8 @@ local function endRun()
     local ended = run
     run = nil
     ns.Window.refresh("craftBell")
-    if ended.stoppedAt - ended.startedAt < MIN_RUN then return end
+    -- The logout countdown also stops the crafting, and one run gets one alert.
+    if ended.alerted or ended.stoppedAt - ended.startedAt < MIN_RUN then return end
     local text = ("crafting stopped after %d x %s."):format(ended.crafts, ended.name or "craft")
     if lastError and lastErrorAt >= ended.stoppedAt - 1 then
         text = text .. " The game said: " .. lastError
@@ -82,7 +75,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
         local _, message = ...
         lastError, lastErrorAt = plain(message), GetTime()
     elseif event == "PLAYER_CAMPING" then
-        if run then alert("the game is about to log you out.") end
+        if run and not run.alerted then
+            run.alerted = true
+            alert("the game is about to log you out.")
+        end
     else
         local _, _, spellID = ...
         spellID = plain(spellID)
@@ -101,7 +97,7 @@ end)
 ns.Features.register({
     key = "craftBell",
     name = "Craft Bell",
-    description = "Rings three times and flashes the taskbar icon when crafting stops for any reason, or when the "
+    description = "Rings once and flashes the taskbar icon when crafting stops for any reason, or when the "
         .. "game starts to log you out while you craft. Runs under 10 seconds stay silent. "
         .. "/rs bell test plays the alert.",
     tab = {
@@ -117,7 +113,7 @@ ns.Features.register({
             local about = UI.text(page, "small", "dim")
             UI.across(about, -96)
             about:SetSpacing(4)
-            about:SetText("Rings three times and flashes the taskbar icon when a run of at least 10 seconds of crafting "
+            about:SetText("Rings once and flashes the taskbar icon when a run of at least 10 seconds of crafting "
                 .. "stops.\nTo hear it while another window is in front, turn on Sound in Background in the game's audio "
                 .. "options.")
         end,
@@ -137,7 +133,6 @@ ns.Features.register({
     disable = function()
         frame:UnregisterAllEvents()
         cancel(waiting)
-        cancel(ringer)
         run, lastError = nil, nil
     end,
 })

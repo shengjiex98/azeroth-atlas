@@ -19,7 +19,6 @@ local function addTimer(delay, fn, count, every)
 end
 C_Timer = {
     NewTimer = function(delay, fn) return addTimer(delay, fn, 1, delay) end,
-    NewTicker = function(delay, fn, count) return addTimer(delay, fn, count, delay) end,
 }
 local function advance(seconds)
     local target = now + seconds
@@ -116,7 +115,7 @@ local function quiet(what)
 end
 local function rang(text, what)
     advance(20)
-    eq(rings, 3, what .. ": rings")
+    eq(rings, 1, what .. ": rings")
     eq(flashes, 1, what .. ": flashes")
     eq(#said, 1, what .. ": messages")
     assert(said[1]:find(text, 1, true), what .. ": " .. said[1])
@@ -217,7 +216,22 @@ frame.fire("PLAYER_CAMPING")
 quiet("logout while not crafting")
 start("Bolt", 1, true)
 frame.fire("PLAYER_CAMPING")
+frame.fire("PLAYER_CAMPING")
 rang("log you out", "logout mid-craft")
+
+newSession(true)
+craft(4)
+advance(0.4)
+start("Bolt", 1, true)
+frame.fire("PLAYER_CAMPING")
+advance(1)
+cast = nil
+spell("INTERRUPTED", 1)
+spell("STOP", 1)
+rang("log you out", "the end of a run after its logout warning")
+craft(4)
+advance(20)
+eq(rings, 2, "the next run rings again")
 
 noCamping = true
 newSession(true)
@@ -243,10 +257,7 @@ quiet("turned off before the bell")
 F.set(bell, true)
 craft(4)
 advance(3)
-eq(rings, 1, "first ring")
-F.set(bell, false)
-advance(20)
-eq(rings, 1, "turning it off stops the remaining rings")
+eq(rings, 1, "on again")
 
 newSession(false)
 SlashCmdList.ROSETTA("bell test")
