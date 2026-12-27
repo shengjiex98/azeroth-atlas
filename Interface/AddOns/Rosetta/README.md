@@ -1,6 +1,6 @@
 # Rosetta
 
-Version 1.16.0
+Version 1.16.1
 
 Exports the logged-in character's data to the account SavedVariables file
 `WTF/Account/<account>/SavedVariables/Rosetta.lua`, under `RosettaDB.characters["<Name>-<Realm>"]`.
@@ -110,10 +110,10 @@ your faction's auction house, or the neutral one if you viewed that last.
 
 ### Craft Bell
 
-Rings three times, flashes the taskbar icon and prints how many crafts finished when a
+Rings once, flashes the taskbar icon and prints how many crafts finished when a
 run of crafting stops: batch done, bags full, out of materials, moved or attacked. It
 adds the game's error message if there was one, and also alerts if the logout countdown
-starts while you craft. Runs under 10 seconds stay silent. It never crafts for you.
+starts while you craft. One run gets one alert. Runs under 10 seconds stay silent. It never crafts for you.
 
 `/rs bell test` plays the alert, even while the feature is off. To hear it while
 another window is in front, turn on Sound in Background in the game's audio options.
